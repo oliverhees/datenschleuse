@@ -42,7 +42,7 @@ Merge auf `main`. Zwei `docker compose up` am selben Nachmittag konnten
 unterschiedliche Software starten, und im Nachhinein war nicht mehr feststellbar,
 welche.
 
-### Aktueller Stand (2026-08-19)
+### Aktueller Stand (2026-11-28)
 
 | Datei | Service | Referenz |
 |-------|---------|----------|
