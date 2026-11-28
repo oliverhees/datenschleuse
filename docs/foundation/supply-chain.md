@@ -46,7 +46,7 @@ welche.
 
 | Datei | Service | Referenz |
 |-------|---------|----------|
-| `litellm/Dockerfile` | LiteLLM-Basis | `ghcr.io/berriai/litellm:v1.97.0@sha256:468c25f35f3e5ec4e414974f00deab93337b1b4d9953cabcfd3722e59415f834` |
+| `litellm/Dockerfile` | LiteLLM-Basis | `ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46` |
 | `presidio/Dockerfile.analyzer` | Analyzer-Basis | `mcr.microsoft.com/presidio-analyzer:2.2.362@sha256:286e3fa7f3a7426e775e8564fe1870f1ba8f999d3ab8bbb8cc46a44355d9d6e9` |
 | `docker-compose.yml` | Postgres | `postgres:16.15-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685` |
 | `docker-compose.yml` | Anonymizer | `mcr.microsoft.com/presidio-anonymizer:2.2.362@sha256:a10a12a2a613d13cf29d3ad3641e3258444dd8c90403dd644a0a114c472c2483` |

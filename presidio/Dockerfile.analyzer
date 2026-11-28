@@ -56,6 +56,26 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # ---------------------------------------------------------------------------
+# Python-Pakete mit behebbaren HIGH/CRITICAL-Funden (Trivy, gemessen
+# 2026-11-28). Das Basis-Image bringt neben presidio_analyzer/spacy auch
+# Paket-Werkzeuge mit, die Microsoft fuer den eigenen Image-Bau installiert
+# und nie entfernt hat (poetry, virtualenv, dulwich, build, ...) -- im
+# laufenden Analyzer importiert sie niemand, Trivy scannt sie trotzdem.
+# Exakte Zielversionen statt eines blossen `--upgrade`, damit der Build
+# nachvollziehbar bleibt; `--no-deps`, weil die transitive Dependency-Policy
+# dieser Werkzeuge uns nichts angeht -- sie laufen nie.
+RUN pip install --no-cache-dir --no-deps --upgrade \
+    "anyio==4.14.2" \
+    "certifi==2026.10.18" \
+    "cryptography==50.0.0" \
+    "dulwich==1.2.9" \
+    "filelock==4.2.1" \
+    "msgpack==1.2.3" \
+    "poetry==2.3.3" \
+    "urllib3==2.8.0" \
+    "virtualenv==21.14.13"
+
+# ---------------------------------------------------------------------------
 # Language model: build argument, pinned by version AND sha256 (no
 # `spacy download`, which resolves "a compatible version" at build time).
 # ---------------------------------------------------------------------------

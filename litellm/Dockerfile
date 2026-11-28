@@ -23,7 +23,7 @@
 # Software enthalten, und nachtraeglich war nicht feststellbar, welche
 # ausgeliefert wurde. Fuer ein Sicherheitsprodukt ist das nicht haltbar.
 #
-# Jetzt: das veroeffentlichte Release v1.97.0 (2026-08-16), zusaetzlich per
+# Jetzt: das veroeffentlichte Release v1.111.0 (2026-11-25), zusaetzlich per
 # Digest festgenagelt. Der Tag ist die menschenlesbare Absicht, der Digest die
 # Garantie -- Tags sind verschiebbar, Digests nicht. Docker zieht bei dieser
 # Schreibweise ausschliesslich nach Digest.
@@ -32,7 +32,7 @@
 # Kurz: nie von Hand raten, sondern
 #   docker buildx imagetools inspect ghcr.io/berriai/litellm:<neuer-tag>
 # und den Digest daraus uebernehmen -- als eigenes Work Item mit gruenem CI.
-FROM ghcr.io/berriai/litellm:v1.97.0@sha256:468c25f35f3e5ec4e414974f00deab93337b1b4d9953cabcfd3722e59415f834
+FROM ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46
 
 WORKDIR /app
 
