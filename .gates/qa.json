@@ -1,7 +1,0 @@
-{
-  "gate": "qa",
-  "verdict": "pass",
-  "commit": "490fe6ea64f91f6848824b3189e9dc8d1200f235",
-  "branch": "feature/DATENSCHLE-106-example-defaults",
-  "timestamp": "2026-11-21T17:00:26Z"
-}

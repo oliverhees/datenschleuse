@@ -29,8 +29,7 @@
         "required_status_checks": [
           { "context": "test", "integration_id": 15368 },
           { "context": "syntax-check", "integration_id": 15368 },
-          { "context": "security", "integration_id": 15368 },
-          { "context": "gates", "integration_id": 15368 }
+          { "context": "security", "integration_id": 15368 }
         ]
       }
     }

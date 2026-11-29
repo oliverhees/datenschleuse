@@ -288,9 +288,12 @@ der Job-Name als *required status check* in einem aktiven Ruleset steht.
 
 Stand **2026-08-20, selbst geprüft** (`gh api repos/oliverhees/datenschleuse/rulesets`):
 Ruleset `main-protection` (ID 21091840) ist **aktiv**, verlangt einen Pull Request
-und vier erforderliche Checks: `test`, `syntax-check`, `security`, `gates`.
-Zusätzlich sind `deletion` und `non_fast_forward` auf `main` gesperrt. Die Spalte
-oben beschreibt damit den tatsächlichen Zustand.
+und erforderliche Checks; zusätzlich sind `deletion` und `non_fast_forward` auf
+`main` gesperrt. Die Spalte oben beschreibt damit den tatsächlichen Zustand.
+Die Liste der erforderlichen Checks ist seitdem auf `test`, `syntax-check` und
+`security` geschrumpft (der vierte Check `gates` ist mit seinem Job entfallen,
+siehe `docs/BRANCH-PROTECTION.md`); die aktuelle Liste im aktiven Ruleset gilt,
+nicht diese Momentaufnahme.
 
 Zwei Dinge, die dabei zusammenhängen und leicht auseinanderlaufen:
 
@@ -566,9 +569,10 @@ Deshalb ermittelt der Check seinen Prüfumfang jetzt selbst: jede **getrackte**
 `Dockerfile*`- und `docker-compose*.y*ml`-Datei im Repo, ermittelt über
 `git ls-files`. Zwei Details, die dabei zählen:
 
-- **`git ls-files` statt Dateisystem-Scan.** Das Repo trägt unter
-  `.claude/worktrees/` Dutzende vollständiger Checkouts. Ein `rglob` würde sie
-  alle mitnehmen. Getrackte Dateien sind genau die Dateien, die wir ausliefern.
+- **`git ls-files` statt Dateisystem-Scan.** Im Arbeitsverzeichnis liegen neben
+  den ausgelieferten Dateien auch ungetrackte: lokale Worktrees anderer Branches,
+  Build-Reste, Werkzeug-Verzeichnisse. Ein `rglob` würde sie alle mitnehmen.
+  Getrackte Dateien sind genau die Dateien, die wir ausliefern.
 - **`REQUIRED_IN_SCOPE` als Untergrenze.** Findet die Erkennung eine der bekannt
   relevanten Dateien *nicht* mehr, bricht der Check ab. Ohne diese Sperre wäre
   ein kaputtes Suchmuster wieder still grün — derselbe Fehler eine Ebene höher.
