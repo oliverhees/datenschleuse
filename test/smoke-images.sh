@@ -16,7 +16,12 @@
 #      a malformed one or a known placeholder exits with an error and never serves requests (H1),
 #   8. a request with an e-mail address is NOT blocked (the analyzer works
 #      offline; the unreachable dummy upstream makes it fail afterwards, which
-#      is expected and carries no block identification).
+#      is expected and carries no block identification),
+#   9. the proxy image started with an unknown DATENSCHLEUSE_IMAGE_POLICY or an
+#      unknown DATENSCHLEUSE_BLOCK_RESPONSE value exits with an error and never
+#      becomes healthy (regression test for the fail-open hole found by the
+#      security review: LiteLLM >=1.111.0 catches a bare ValueError raised while
+#      building the guardrail and starts the proxy WITHOUT it instead of aborting).
 #
 # Not run in the development environment of DATENSCHLE-105 (no Docker daemon);
 # its first real run is the first release run.
@@ -196,5 +201,41 @@ if grep -qi '^x-datenschleuse-error' "$WORK/headers"; then
     fail "request with e-mail was blocked: $(cat "$WORK/body")"
 fi
 ok "e-mail request passed the guardrail (upstream answered $code, expected: unreachable)"
+
+# W1 (security review regression): a guardrail-config value LiteLLM itself
+# never validates must still refuse to start -- not silently run without the
+# guardrail. A valid master key is set so the only possible cause of exit is
+# the bad config value, never H1 above.
+check_refuses_bad_config() {
+    label=$1
+    pattern=$2
+    shift 2
+    name="$P-badcfg"
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    docker run -d --name "$name" --network "$P-ext" \
+        --read-only --tmpfs /tmp:size=64m --tmpfs /app/state:size=16m,mode=1777 \
+        --cap-drop ALL --security-opt no-new-privileges:true \
+        -v "$WORK/config.yaml:/app/config.yaml:ro" \
+        -e "DATENSCHLEUSE_MASTER_KEY=$MASTER_KEY" -e "DATENSCHLEUSE_STATE_KEY=$STATE_KEY" \
+        -e PRESIDIO_ANALYZER_API_BASE=http://presidio-analyzer:3000 \
+        "$@" "$PROXY_IMAGE" >/dev/null
+    i=0
+    while [ "$i" -lt 120 ]; do
+        running="$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null || echo gone)"
+        [ "$running" = "false" ] && break
+        i=$((i + 3))
+        sleep 3
+    done
+    [ "$running" = "false" ] || fail "proxy image with $label is still running (fail-open)"
+    [ "$(docker inspect -f '{{.State.ExitCode}}' "$name")" != "0" ] || fail "proxy image with $label exited with 0"
+    docker logs "$name" 2>&1 | grep -Eq "$pattern" \
+        || fail "proxy image with $label: error message missing"
+    docker rm -f "$name" >/dev/null
+    ok "image refuses to start with $label"
+}
+check_refuses_bad_config "unknown DATENSCHLEUSE_IMAGE_POLICY" \
+    "image_policy='blockk' unbekannt" -e "DATENSCHLEUSE_IMAGE_POLICY=blockk"
+check_refuses_bad_config "unknown DATENSCHLEUSE_BLOCK_RESPONSE" \
+    "DATENSCHLEUSE_BLOCK_RESPONSE='strikt' unbekannt" -e "DATENSCHLEUSE_BLOCK_RESPONSE=strikt"
 
 echo "SMOKE OK"

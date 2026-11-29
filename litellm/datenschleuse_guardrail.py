@@ -1625,11 +1625,11 @@ class DatenschleuseGuardrail(_GuardrailBase):
         # Begruendung, findet sie hinfaellig und kippt die Entscheidung.
         # Deshalb ist die Zusage jetzt wahr gemacht statt abgeschwaecht.
         if policy not in IMAGE_POLICIES:
-            raise ValueError(
+            _fail_closed(
                 f"image_policy={policy!r} unbekannt — erlaubt: {', '.join(sorted(IMAGE_POLICIES))}"
             )
         if policy == "redact" and not self.image_redactor_url:
-            raise ValueError(
+            _fail_closed(
                 "image_policy='redact' ohne image_redactor_url/"
                 "PRESIDIO_IMAGE_REDACTOR_API_BASE — der Dienst muss erreichbar "
                 "konfiguriert sein, sonst waere jedes Bild ein Blindflug."
@@ -1645,7 +1645,7 @@ class DatenschleuseGuardrail(_GuardrailBase):
         # of silently picking a shape the operator did not ask for.
         block_mode = str(os.getenv(BLOCK_RESPONSE_ENV) or "").strip().lower() or "compat"
         if block_mode not in BLOCK_RESPONSE_MODES:
-            raise ValueError(
+            _fail_closed(
                 f"{BLOCK_RESPONSE_ENV}={block_mode!r} unbekannt -- erlaubt: "
                 f"{', '.join(BLOCK_RESPONSE_MODES)}"
             )
