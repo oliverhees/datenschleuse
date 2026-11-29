@@ -19,6 +19,7 @@ import re
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 # litellm/-Ordner (mit datenschleuse_guardrail.py) auf den Importpfad legen.
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -602,6 +603,54 @@ class TestNoticePlaceholderCollision(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(masked, "<PERSON_0> und <PERSON_1> und <PERSON_0>.")
         self.assertEqual(out["metadata"][dg.REID_MAP_KEY],
                          {"<PERSON_0>": "Maria Meier", "<PERSON_1>": "Thomas Schneider"})
+
+
+# ===========================================================================
+# Security-Finding W-Runde3: __init__ muss JEDEN ValueError/TypeError aus dem
+# Konstruktor-Koerper (_init_checked) ueber _fail_closed schleusen -- nicht
+# nur die paar Stellen, die Runde 2 einzeln umgestellt hat (image_policy,
+# DATENSCHLEUSE_BLOCK_RESPONSE). Getestet mit einem gemockten _init_checked
+# statt einer konkreten Config-Pruefung, damit der Test unabhaengig von der
+# naechsten verschobenen Zeilennummer beweist, dass der WRAPPER greift --
+# siehe test/smoke-images.sh fuer den Wire-Beweis an zwei echten,
+# bisher ungeschuetzten Stellen (DATENSCHLEUSE_STATE_TTL_SECONDS,
+# presidio_score_threshold).
+# ===========================================================================
+class TestInitWrapsAnyConstructorFailure(unittest.TestCase):
+    def test_value_error_anywhere_in_body_fails_closed(self):
+        sentinel = "sentinel-ungueltiger-wert"
+        with patch.object(dg.DatenschleuseGuardrail, "_init_checked",
+                           side_effect=ValueError(sentinel)):
+            with self.assertRaises(ValueError) as ctx:
+                dg.DatenschleuseGuardrail()
+        self.assertIn(sentinel, str(ctx.exception))
+        self.assertIn("Guardrail-Aufbau fehlgeschlagen", str(ctx.exception))
+
+    def test_type_error_anywhere_in_body_fails_closed(self):
+        sentinel = "sentinel-falscher-typ"
+        with patch.object(dg.DatenschleuseGuardrail, "_init_checked",
+                           side_effect=TypeError(sentinel)):
+            with self.assertRaises(ValueError) as ctx:
+                dg.DatenschleuseGuardrail()
+        self.assertIn(sentinel, str(ctx.exception))
+        self.assertIn("Guardrail-Aufbau fehlgeschlagen", str(ctx.exception))
+
+    def test_unrelated_exception_is_not_swallowed(self):
+        """SensitivityConfigError, StopwordConfigError und QiStateError sollen
+        bewusst UNVERAENDERT durchfallen (sie erben nicht von ValueError/
+        TypeError, siehe die jeweiligen Modulewerte) -- hier mit einem
+        generischen Stellvertreter geprueft, damit der Test nicht an eine der
+        drei echten Klassen gebunden ist und mitbricht, wenn eine davon sich
+        aendert."""
+        with patch.object(dg.DatenschleuseGuardrail, "_init_checked",
+                           side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                dg.DatenschleuseGuardrail()
+
+    def test_successful_init_is_unaffected(self):
+        """Der Wrapper darf den Normalfall nicht veraendern."""
+        guard = dg.DatenschleuseGuardrail()
+        self.assertEqual(guard.image_policy, "block")
 
 
 if __name__ == "__main__":

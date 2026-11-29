@@ -1543,7 +1543,34 @@ class DatenschleuseGuardrail(_GuardrailBase):
     """Custom Guardrail: maskiert PII vor dem LLM (pre_call) und
     re-identifiziert die Antwort streaming-sicher (post_call)."""
 
-    def __init__(
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Duenner Wrapper um :meth:`_init_checked` (Security-Finding W-Runde3).
+
+        Die Umstellung einzelner Zeilen auf ``_fail_closed`` (Runde 2) war eine
+        Korrektur von drei Stellen, kein Verschluss der Klasse: jede weitere
+        nackte ``int()``/``float()``-Umwandlung im Konstruktor-Koerper (z.B.
+        ``:1740`` ueber ``DATENSCHLEUSE_STATE_TTL_SECONDS``) wirft weiterhin
+        ein rohes ``ValueError``/``TypeError``, das LiteLLM 1.111.0s
+        ``init_guardrails.py`` abfaengt und den Proxy klaglos OHNE Guardrail
+        startet -- die Maskierung faellt dann komplett weg, ohne dass der
+        Fehler den Aufrufer je erreicht.
+
+        Dieser Wrapper schliesst die Klasse statt einzelner Stellen: JEDES
+        ``ValueError``/``TypeError`` aus dem gesamten Aufbau -- heute wie bei
+        jedem kuenftigen Parameter -- laeuft durch ``_fail_closed`` und damit
+        (im Image, mit ``DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT``) durch
+        ``os._exit`` VOR LiteLLMs ``except``-Block. Alle drei Fehlerklassen,
+        die bewusst NICHT hierueber laufen sollen (``SensitivityConfigError``,
+        ``StopwordConfigError``, ``QiStateError``), erben nicht von
+        ``ValueError``/``TypeError`` (siehe die jeweiligen Modulewerte) und
+        bleiben deshalb unberuehrt -- sie fallen weiterhin unveraendert durch.
+        """
+        try:
+            self._init_checked(*args, **kwargs)
+        except (ValueError, TypeError) as exc:
+            _fail_closed(f"Guardrail-Aufbau fehlgeschlagen: {exc}")
+
+    def _init_checked(
         self,
         presidio_analyzer_url: Optional[str] = None,
         language: str = "de",

@@ -173,20 +173,27 @@ Was die Images ohne weitere Konfiguration mitbringen:
   kann sie nicht beurteilen: Ein Wert wie `sk-` plus 32-mal `a` besteht.
 - **Fehlgeschlagene Start-Prüfungen beenden den Prozess hart**
   (Image: `ENV DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT=true`). Hintergrund: Ab
-  LiteLLM 1.111.0 fängt `init_guardrails_v2` ein `ValueError`, das beim Bau
-  eines Guardrails auftritt, selbst ab und startet den Proxy danach OHNE
-  Guardrail weiter — nur eine Warnung im Log, kein Absturz. Ohne diesen
-  Schalter würden die Start-Prüfungen oben (Master-Key, Admin-UI-Passwort,
-  Datenbank-Passwort) sowie die Konfigurationsprüfungen für `image_policy`
-  und `DATENSCHLEUSE_BLOCK_RESPONSE` also nicht mehr fail-closed wirken,
-  sondern genau die Lücke öffnen, die sie schließen sollen: ein Proxy, der
-  ohne jede Anmeldeprüfung läuft, oder einer, der einen falsch
-  geschriebenen Konfigurationswert (z. B. `DATENSCHLEUSE_IMAGE_POLICY=blockk`)
-  ohne Maskierung durchlässt statt den Start zu verweigern. Mit dem
-  Schalter beendet eine fehlgeschlagene Prüfung den Prozess stattdessen
-  über `os._exit`, bevor LiteLLM die Ausnahme abfangen kann
-  (`litellm/datenschleuse_guardrail.py`, `_fail_closed`). Das Image und
-  alle Compose-Dateien dieses Repos setzen
+  LiteLLM 1.111.0 fängt `init_guardrails_v2` ein `ValueError`/`TypeError`,
+  das beim Bau eines Guardrails auftritt, selbst ab und startet den Proxy
+  danach OHNE Guardrail weiter — nur eine Warnung im Log, kein Absturz. Ohne
+  diesen Schalter würde jede fehlgeschlagene Prüfung beim Aufbau der
+  Guardrail — Start-Prüfungen wie Master-Key, Admin-UI-Passwort und
+  Datenbank-Passwort ebenso wie jede Konfigurationsprüfung (z. B.
+  `image_policy`, `DATENSCHLEUSE_BLOCK_RESPONSE`, `DATENSCHLEUSE_STATE_TTL_SECONDS`
+  oder `presidio_score_threshold`) — nicht mehr fail-closed wirken, sondern
+  genau die Lücke öffnen, die sie schließen sollen: ein Proxy, der ohne jede
+  Anmeldeprüfung läuft, oder einer, der einen falsch geschriebenen
+  Konfigurationswert (z. B. `DATENSCHLEUSE_IMAGE_POLICY=blockk`) ohne
+  Maskierung durchlässt statt den Start zu verweigern. Das gilt nicht nur für
+  eine aufgezählte Liste: `DatenschleuseGuardrail.__init__` umschließt den
+  gesamten Konstruktor-Aufbau (`_init_checked`) mit einem einzigen
+  `except (ValueError, TypeError)`, das in `_fail_closed` läuft — jede
+  heutige UND jede künftige Prüfung in diesem Konstruktor ist damit
+  automatisch erfasst, ohne dass diese Liste bei jeder neuen Prüfung
+  separat nachgezogen werden müsste. Mit dem Schalter beendet eine
+  fehlgeschlagene Prüfung den Prozess stattdessen über `os._exit`, bevor
+  LiteLLM die Ausnahme abfangen kann (`litellm/datenschleuse_guardrail.py`,
+  `_fail_closed`). Das Image und alle Compose-Dateien dieses Repos setzen
   den Schalter standardmäßig; wer ihn — bewusst oder etwa über ein eigenes
   `environment:` in `docker-compose.override.yml` — auf einen der
   Opt-out-Werte (`false`, `0`, `no`, `off`) setzt, bekommt diese
