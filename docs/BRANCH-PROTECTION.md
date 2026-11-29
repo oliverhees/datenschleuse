@@ -1,4 +1,4 @@
-# Branch-Protection aktivieren (main-protection Ruleset)
+# Branch-Protection (Ruleset `main-protection`)
 
 Gesetz 4 der Verfassung sagt: niemals direkt auf `main`, immer PR. Durchsetzen
 kann das nur der Server. Lokale Git-Hooks, die es frueher hier taten, liefert
@@ -6,32 +6,51 @@ dieses Repository nicht mehr mit (`docs/adr/0008-keine-mitgelieferten-agenten-ho
 ein lokaler Hook greift ohnehin nicht, wenn jemand auf einem anderen Rechner
 arbeitet oder ihn umgeht.
 
-Dieses Dokument ist die Anleitung dazu: ein Befehl zum Aktivieren, einer zum
-Pruefen, einer zum Zurueckdrehen.
+Dieses Dokument haelt fest, was serverseitig gilt, und ist die Anleitung dazu:
+ein Befehl zum Anlegen, einer zum Pruefen, einer zum Zurueckdrehen.
 
-> **Status: NICHT aktiviert.** Die Aktivierung ist eine Governance-Entscheidung
-> und trifft ausschliesslich Oliver. Die Vorlage ist vorbereitet und gegen die
-> echten CI-Job-Namen verifiziert — mehr nicht.
+> **Status: AKTIV.** Das Ruleset `main-protection` (ID 21091840) ist seit dem
+> 2026-08-20 aktiv und gilt ausnahmslos (`bypass_actors` ist leer, auch fuer
+> Oliver). Aenderungen daran sind eine Governance-Entscheidung und treffen
+> ausschliesslich Oliver — ein Worker kann das aktive Ruleset nicht anpassen.
 
 ---
 
-## Ist-Zustand (Stand DATENSCHLE-61)
+## Ist-Zustand
+
+Stand **2026-11-29, selbst geprueft**:
 
 ```console
-$ gh api repos/oliverhees/datenschleuse/rulesets
-[]
+$ gh api repos/oliverhees/datenschleuse/rulesets \
+    --jq '.[] | {id, name, enforcement, target}'
+{"enforcement":"active","id":21091840,"name":"main-protection","target":"branch"}
 
-$ gh api repos/oliverhees/datenschleuse/rules/branches/main
-[]
+$ gh api repos/oliverhees/datenschleuse/rules/branches/main --jq '[.[].type]'
+["deletion","non_fast_forward","pull_request","required_status_checks"]
 
-$ gh api repos/oliverhees/datenschleuse/branches/main/protection
-{"message":"Branch not protected", ... "status":"404"}
+$ gh api repos/oliverhees/datenschleuse/rulesets/21091840 \
+    --jq '.rules[] | select(.type=="required_status_checks")
+          | [.parameters.required_status_checks[].context]'
+["test","syntax-check","security","gates"]
 ```
 
-Kein Ruleset, keine klassische Branch-Protection, kein required Status-Check.
-Konkret heisst das: ein direkter Push auf `main` geht durch, und alle Checks
-(`test`, `syntax-check`, `security`) duerfen rot sein, ohne einen Merge zu
-verhindern.
+Konkret heisst das: ein direkter Push auf `main` wird abgewiesen, `main` kann
+nicht geloescht und nicht force-gepusht werden, und ein Merge braucht gruene
+Pflicht-Checks. **Die Liste der Pflicht-Checks ist noch nicht auf dem Stand
+dieses Repositorys** — sie enthaelt `gates`, einen Check, den kein Job mehr
+meldet. Was daraus folgt, steht unten unter "Der entfallene Check `gates`".
+
+Diese Momentaufnahme kann veralten. Verbindlich ist immer die Ausgabe der drei
+Befehle oben, nicht der hier abgedruckte Text.
+
+### Historische Momentaufnahme (Stand DATENSCHLE-61, vor der Aktivierung)
+
+Bis zum 2026-08-20 gab es kein Ruleset, keine klassische Branch-Protection und
+keinen required Status-Check; `gh api .../rulesets` lieferte `[]` und
+`gh api .../branches/main/protection` ein `404 Branch not protected`. Direkte
+Pushes auf `main` gingen durch, und rote Checks verhinderten keinen Merge. Das
+beschreibt die Vergangenheit und nicht den heutigen Zustand — es steht hier nur,
+weil die Begruendungen weiter unten (E1 bis E3) aus dieser Zeit stammen.
 
 ---
 
@@ -68,11 +87,35 @@ syntax-check  | success | github-actions | 15368
 test          | success | github-actions | 15368
 ```
 
+### Der entfallene Check `gates`
+
 Der frueher vierte Check `gates` ist entfallen, weil der zugehoerige Job und
-sein Skript entfernt wurden. **Ist das Ruleset bereits aktiv, muss der
-Repo-Eigentuemer `gates` dort abwaehlen** -- sonst wartet GitHub dauerhaft auf
-einen Check, den kein Job mehr meldet, und kein Pull Request ist mehr
-mergebar. Genau dieser Fall ist unten unter der Pflege-Regel beschrieben.
+sein Skript entfernt wurden.
+
+**Im aktiven Ruleset steht `gates` noch als Pflicht-Check. Der Repo-Eigentuemer
+muss ihn dort abwaehlen** -- sonst wartet GitHub dauerhaft auf einen Check, den
+kein Job mehr meldet, und **kein Pull Request ist mehr mergebar**. Das ist keine
+Vorsichtsmassnahme fuer den Fall, dass das Ruleset einmal aktiviert wird: es ist
+aktiv, der Check steht drin (siehe Ist-Zustand oben), und die Abwahl ist eine
+Pflicht-Nacharbeit, nicht eine Option.
+
+Die Vorlage `.github/ruleset-main-protection.json` ist bereits angepasst und
+nennt nur noch die drei Checks; sie wirkt aber erst, wenn das Ruleset daraus neu
+angelegt wird. Das laufende Ruleset aendert sie nicht. Vorgehen:
+
+```bash
+# aktuelle Liste ansehen
+gh api repos/oliverhees/datenschleuse/rulesets/21091840 \
+  --jq '.rules[] | select(.type=="required_status_checks")
+        | [.parameters.required_status_checks[].context]'
+```
+
+Danach `gates` in Settings > Rules > Rulesets > `main-protection` unter
+*Require status checks to pass* entfernen (oder das Ruleset per API mit der
+angepassten Vorlage aktualisieren). Erwartet danach: `test`, `syntax-check`,
+`security`.
+
+Die zugrundeliegende Pflege-Regel steht direkt darunter.
 
 `integration_id: 15368` in der Vorlage pinnt jeden Check auf die GitHub-Actions-
 App. Ohne diese ID wuerde ein beliebiger anderer App-Status mit dem passenden
@@ -90,7 +133,10 @@ den Job loeschen.
 
 ---
 
-## 1. Aktivieren
+## 1. Aktivieren (erledigt am 2026-08-20 — Befehl fuer eine Neuanlage)
+
+Das Ruleset ist angelegt und aktiv; dieser Abschnitt ist die Anleitung fuer den
+Fall, dass es neu erzeugt werden muss (etwa nach einem harten Rollback).
 
 ```bash
 gh api -X POST repos/oliverhees/datenschleuse/rulesets \
@@ -98,7 +144,10 @@ gh api -X POST repos/oliverhees/datenschleuse/rulesets \
 ```
 
 Ausfuehren aus dem Repo-Root. Der Befehl gibt das angelegte Ruleset inklusive
-`id` zurueck — diese `id` wird fuer Pruefung und Rollback gebraucht.
+`id` zurueck — diese `id` wird fuer Pruefung und Rollback gebraucht. Beim
+bestehenden Ruleset ist sie `21091840`. Die Vorlage nennt nur die drei
+tatsaechlich gemeldeten Checks, eine Neuanlage daraus traegt den `gates`-Fehler
+also nicht mit.
 
 Voraussetzung: `gh auth status` zeigt einen Token mit `repo`-Scope fuer
 `oliverhees`. Das Repo ist public und User-eigen; Rulesets sind in dieser
@@ -111,18 +160,21 @@ Konstellation ohne kostenpflichtigen Plan verfuegbar.
 gh api repos/oliverhees/datenschleuse/rulesets \
   --jq '.[] | {id, name, enforcement}'
 
-# Was gilt effektiv fuer main? (vor Aktivierung: [])
+# Was gilt effektiv fuer main? (ohne aktives Ruleset: [])
 gh api repos/oliverhees/datenschleuse/rules/branches/main \
   --jq '[.[].type]'
 
 # Welche Checks sind wirklich required?
-gh api repos/oliverhees/datenschleuse/rulesets/<ID> \
+gh api repos/oliverhees/datenschleuse/rulesets/21091840 \
   --jq '.rules[] | select(.type=="required_status_checks")
         | .parameters.required_status_checks'
 ```
 
-Erwartet nach der Aktivierung: `["deletion","non_fast_forward","pull_request","required_status_checks"]`
+Erwartet: `["deletion","non_fast_forward","pull_request","required_status_checks"]`
 und die drei Contexts `test`, `syntax-check`, `security`.
+
+Solange der vierte Context `gates` noch in der Ausgabe steht, ist die
+Pflicht-Nacharbeit oben noch offen und kein Pull Request mergebar.
 
 Funktionale Gegenprobe (soll **fehlschlagen**):
 
@@ -158,15 +210,16 @@ ein stehender Bypass waere es nicht.
 
 ---
 
-## Offene Entscheidungen (Oliver)
+## Begruendete Einstellungen (Oliver)
 
-Die Vorlage enthaelt drei Punkte, die bewusst so gesetzt sind und bestaetigt
-werden sollten. Sie sind hier dokumentiert, damit sie nicht stillschweigend
-mitlaufen.
+Drei Punkte sind bewusst so gesetzt. Sie gelten seit der Aktivierung am
+2026-08-20 im aktiven Ruleset — das hier sind keine Vorschlaege mehr, sondern
+die Begruendungen fuer den geltenden Zustand. Sie stehen hier, damit sie nicht
+stillschweigend mitlaufen und bei einer Aenderung nachgelesen werden koennen.
 
 ### E1 — `required_approving_review_count: 0`
 
-**Vorschlag: auf 0 belassen.**
+**Gesetzt: 0.** (Geprueft im aktiven Ruleset.)
 
 GitHub laesst niemanden den eigenen PR approven. Oliver ist der einzige Mensch
 im Repo, Agents koennen nicht approven. Bei `1` waere jeder PR, den Oliver
@@ -183,7 +236,7 @@ unabhaengig davon — offene Review-Threads blockieren den Merge auch bei 0.
 
 ### E2 — Bypass fuer Oliver?
 
-**Vorschlag: kein Bypass (`bypass_actors: []`).**
+**Gesetzt: kein Bypass (`bypass_actors: []`).** (Geprueft im aktiven Ruleset.)
 
 Anders als bei der klassischen Branch-Protection sind Repo-Admins bei Rulesets
 **nicht** automatisch ausgenommen. Ein leeres `bypass_actors` heisst also
@@ -198,7 +251,9 @@ nicht beim Direkt-Push) statt `"always"`.
 
 ### E3 — Welche Checks sind required?
 
-**Vorschlag: alle drei — `test`, `syntax-check`, `security`.**
+**Gesetzt: alle drei — `test`, `syntax-check`, `security`.** Im aktiven Ruleset
+steht zusaetzlich noch `gates`; dessen Abwahl ist die offene Pflicht-Nacharbeit
+oben.
 
 - `test` — Gesetz 2, kein Code ohne gruene Tests.
 - `security` — Gesetz 5, gitleaks-Secrets-Scan und das CVE-Gate.
