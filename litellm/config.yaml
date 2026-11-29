@@ -55,6 +55,10 @@ guardrails:
       # akzeptiert wird; falls nicht, "pre_call" setzen -- die post_call-Hooks
       # (async_post_call_streaming_iterator_hook / async_post_call_success_hook)
       # werden fuer aktive Guardrails ohnehin aufgerufen.
+      # Verifiziert gegen 1.111.0 (test/run-e2e-roundtrip.sh, 2026-11-29): die
+      # Liste wird akzeptiert, pre_call maskiert und post_call re-identifiziert
+      # zuverlaessig (Wire-Beweis: Upstream sieht nur Platzhalter, Client die
+      # Klartextwerte).
       mode: ["pre_call", "post_call"]
       default_on: true
       # --- Eigene Parameter der DatenschleuseGuardrail-Klasse ---

@@ -2,8 +2,9 @@
 # proxy image (litellm/Dockerfile). Format: one `name==version` per line.
 #
 # These are NOT installed by us: the pinned base image
-# ghcr.io/berriai/litellm:v1.97.0@sha256:468c25f3... already ships all four in
-# /app/.venv (read from its venv layer on 2026-11-21). The Dockerfile only
+# ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46
+# already ships all four in /app/.venv (read from its venv layer on
+# 2026-11-28). The Dockerfile only
 # CHECKS them at build time and fails if one differs -- so the image never
 # downloads a Python package and needs no pip at all.
 #

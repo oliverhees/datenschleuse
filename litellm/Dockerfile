@@ -23,7 +23,7 @@
 # Software enthalten, und nachtraeglich war nicht feststellbar, welche
 # ausgeliefert wurde. Fuer ein Sicherheitsprodukt ist das nicht haltbar.
 #
-# Jetzt: das veroeffentlichte Release v1.97.0 (2026-08-16), zusaetzlich per
+# Jetzt: das veroeffentlichte Release v1.111.0 (2026-11-25), zusaetzlich per
 # Digest festgenagelt. Der Tag ist die menschenlesbare Absicht, der Digest die
 # Garantie -- Tags sind verschiebbar, Digests nicht. Docker zieht bei dieser
 # Schreibweise ausschliesslich nach Digest.
@@ -32,7 +32,7 @@
 # Kurz: nie von Hand raten, sondern
 #   docker buildx imagetools inspect ghcr.io/berriai/litellm:<neuer-tag>
 # und den Digest daraus uebernehmen -- als eigenes Work Item mit gruenem CI.
-FROM ghcr.io/berriai/litellm:v1.97.0@sha256:468c25f35f3e5ec4e414974f00deab93337b1b4d9953cabcfd3722e59415f834
+FROM ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46
 
 WORKDIR /app
 
@@ -117,6 +117,12 @@ ENV DATENSCHLEUSE_IMAGE_POLICY=block
 # followed by at least 32 characters, and not a publicly known placeholder. The compose files fail earlier with
 # `${DATENSCHLEUSE_MASTER_KEY:?}`; this covers `docker run` without compose.
 ENV DATENSCHLEUSE_REQUIRE_MASTER_KEY=true
+# Security-Audit finding: newer LiteLLM versions catch the
+# ValueError the checks above raise during guardrail construction and start
+# the proxy WITHOUT the guardrail instead of aborting -- the opposite of
+# fail-closed. This flag makes a failed check kill the process outright
+# (os._exit) instead of raising, bypassing that exception handling.
+ENV DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT=true
 # No network fetch at start: LiteLLM otherwise downloads its model cost map
 # from GitHub on import.
 ENV LITELLM_LOCAL_MODEL_COST_MAP=True
@@ -125,7 +131,8 @@ ENV LITELLM_LOCAL_MODEL_COST_MAP=True
 ENV NO_DOCS=True
 ENV NO_REDOC=True
 ENV NO_OPENAPI=True
-# Admin UI off by default in the IMAGE. Measured against LiteLLM 1.97.0: the
+# Admin UI off by default in the IMAGE. Measured against LiteLLM 1.97.0
+# (not re-measured against 1.111.0): the
 # flag makes the UI report itself disabled and refuses SSO login; the static UI
 # files are still served and POST /login still exists -- without a database it
 # cannot create a session ("Not connected to DB"). The repository's

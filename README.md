@@ -198,13 +198,13 @@ Wir wählen **fail-closed**, weil ein verlorener Request ärgerlich, aber ein PI
 Blockt die Datenschleuse eine Anfrage (fail-closed, Schutzklasse, ungeprüftes Feld …), steht im Fehlerkörper eine feste Kennung und im Header `x-datenschleuse-error: datenschleuse_blocked`:
 
 ```json
-{"error": {"message": "…", "type": "None", "param": "None", "code": "500",
+{"error": {"message": "…", "type": "internal_server_error", "param": null, "code": "500",
   "provider_specific_fields": {"datenschleuse": {"code": "datenschleuse_blocked", "reason": "sensitivity_tier_3"}}}}
 ```
 
 `reason` ist einer von `sensitivity_tier_3`, `sensitivity_tier_2_approval_required`, `analyzer_unavailable`, `custom_rules_incomplete`, `request_rejected`. Prüfe im Client auf diese Kennung, nicht auf den Meldungstext — der ändert sich mit jedem neuen Block-Grund. Ein Block aus inhaltlichem Grund (`sensitivity_tier_3`, `sensitivity_tier_2_approval_required`, `custom_rules_incomplete`, `request_rejected`) ist nicht wiederholbar: dieselbe Anfrage blockt erneut. `analyzer_unavailable` ist dagegen ein vorübergehender Ausfall der Erkennung (fail-closed, nichts ging raus); sobald der Dienst wieder läuft, kann dieselbe Anfrage später erneut gesendet werden.
 
-Standard ist `DATENSCHLEUSE_BLOCK_RESPONSE=compat`: Status 500, `type` und Meldung bleiben genau wie vorher, nur die Kennung kommt dazu — bestehende Clients merken nichts. Mit `strict` antwortet die Datenschleuse mit **HTTP 422** und `type: "datenschleuse_blocked"`. Das Feld `error.code` kann die Kennung nicht tragen, LiteLLM schreibt dort immer den Status hinein. Vertrag und Messung: [`docs/foundation/security-baseline.md`](docs/foundation/security-baseline.md) → „Block-Antwort".
+Standard ist `DATENSCHLEUSE_BLOCK_RESPONSE=compat`: Status 500 und Meldung bleiben genau wie vorher, nur die Kennung kommt dazu — bestehende Clients merken nichts. `type`/`param` sind dabei **kein Vertragsbestandteil** und hängen von der LiteLLM-Version ab (siehe Link unten) — verlasse dich im Client nie auf diese beiden Felder. Mit `strict` antwortet die Datenschleuse mit **HTTP 422** und `type: "datenschleuse_blocked"`. Das Feld `error.code` kann die Kennung nicht tragen, LiteLLM schreibt dort immer den Status hinein. Vertrag und Messung: [`docs/foundation/security-baseline.md`](docs/foundation/security-baseline.md) → „Block-Antwort".
 
 ### Schutzklassen-Modell: drei Sensitivitätsstufen
 

@@ -14,8 +14,14 @@ The contract (docs/foundation/security-baseline.md, "Block-Antwort"):
 * every block carries ``error.provider_specific_fields.datenschleuse`` with a
   fixed ``code`` (``datenschleuse_blocked``) and a ``reason`` from a closed
   set, plus the response header ``x-datenschleuse-error``;
-* default mode ``compat`` keeps HTTP 500 and ``type "None"`` byte-for-byte,
-  so existing clients that match on those keep working;
+* default mode ``compat`` keeps HTTP 500 and the message byte-for-byte, so
+  existing clients that match on those keep working. ``type``/``param`` are
+  explicitly NOT part of this contract: this class never sets them in compat
+  mode (``__getattr__`` raises ``AttributeError``), and what a real LiteLLM
+  proxy fills in for a missing value is LiteLLM's own, version-dependent
+  fallback -- measured as the literal string ``"None"`` under 1.97.0 and as
+  a status-derived value (``"internal_server_error"``) under 1.111.0, see
+  docs/foundation/security-baseline.md;
 * opt-in mode ``strict`` (``DATENSCHLEUSE_BLOCK_RESPONSE=strict``) answers
   HTTP 422 with ``type "datenschleuse_blocked"``;
 * an unknown mode refuses to start (same rule as ``image_policy``).
@@ -96,8 +102,13 @@ class TestCompatModeKeepsTheOldWireShape(unittest.TestCase):
     def test_status_type_param_message_unchanged(self):
         exc = dg.DatenschleuseBlocked("Request blockiert (fail-closed).")
         self.assertEqual(exc.status_code, 500)
-        # LiteLLM falls back to the string "None" for type/param -- the exact
-        # value clients see today. It must stay that, not None and not a new name.
+        # In compat mode this class deliberately has no "type"/"param"
+        # attribute at all (AttributeError, see class docstring) -- it must
+        # stay that way, not acquire a value. getattr's default below only
+        # proves the attribute is absent; it says nothing about what a real
+        # LiteLLM proxy puts on the wire for a missing value, which is
+        # LiteLLM's own, version-dependent fallback (measured values in
+        # docs/foundation/security-baseline.md, "Block-Antwort").
         self.assertEqual(getattr(exc, "type", "None"), "None")
         self.assertEqual(getattr(exc, "param", "None"), "None")
         self.assertEqual(getattr(exc, "message", str(exc)), "Request blockiert (fail-closed).")

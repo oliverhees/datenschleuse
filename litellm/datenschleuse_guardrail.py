@@ -56,7 +56,7 @@ import logging
 import os
 import re
 import sys
-from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple
+from typing import Any, AsyncGenerator, Dict, List, NoReturn, Optional, Tuple
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 # httpx ist im offiziellen LiteLLM-Image bereits vorhanden (LiteLLM-Dependency)
@@ -840,6 +840,10 @@ MASTER_KEY_ENV = "DATENSCHLEUSE_MASTER_KEY"
 #: docs/DEPLOY.md and ADR-0007; a test keeps the three in step.
 OPT_OUT_VALUES = ("false", "0", "no", "off")
 _PROXY_SERVER_MODULE = "litellm.proxy.proxy_server"
+#: Switch for terminating the process outright on a failed start-up
+#: credential check instead of raising. The published image sets it to
+#: ``true``; unit tests never set it (see ``_fail_closed`` below).
+HARD_EXIT_ON_FAIL_CLOSED_ENV = "DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT"
 #: ``sk-`` plus at least 32 characters, no whitespace (LiteLLM requires the
 #: ``sk-`` prefix; the docs generate ``sk-`` + 64 hex characters, and the
 #: Coolify template's ``random_hex_32`` yields 32 or 64 hex characters).
@@ -881,6 +885,35 @@ def _credentials_required() -> bool:
     return True
 
 
+def _fail_closed(message: str) -> NoReturn:
+    """Raise ``ValueError``, or -- under the published image -- kill the
+    process outright instead.
+
+    Security-Audit finding (verified empirically against
+    LiteLLM 1.111.0): newer LiteLLM versions' ``init_guardrails_v2`` catch
+    ``ValueError``/``TypeError`` raised while constructing a guardrail and
+    then start the proxy WITHOUT it, logging a warning instead of aborting.
+    A plain ``raise`` here therefore no longer fails closed under the real
+    proxy -- the process keeps running and answers requests with no
+    guardrail and no credential check at all, exactly the hole this function
+    exists to close. ``os._exit`` bypasses that exception handling (and any
+    other ``except`` up the call chain) on purpose: a guardrail that failed
+    its own safety check must not let any more code run.
+
+    The hard exit is opt-in via ``HARD_EXIT_ON_FAIL_CLOSED_ENV`` (the
+    published image sets it, see litellm/Dockerfile) so unit tests keep
+    using ``assertRaises(ValueError)`` to exercise this same validation
+    logic in-process, without killing the test runner.
+    """
+    flag = str(os.getenv(HARD_EXIT_ON_FAIL_CLOSED_ENV) or "").strip().lower()
+    if flag and flag not in OPT_OUT_VALUES:
+        _LOG.critical(message)
+        sys.stderr.write(message + "\n")
+        sys.stderr.flush()
+        os._exit(1)
+    raise ValueError(message)
+
+
 def _require_master_key() -> None:
     """Fail closed when the master key is missing or malformed.
 
@@ -898,13 +931,13 @@ def _require_master_key() -> None:
     else:
         key = os.environ.get(MASTER_KEY_ENV)
     if isinstance(key, str) and key.strip().lower() in KNOWN_PLACEHOLDER_MASTER_KEYS:
-        raise ValueError(
+        _fail_closed(
             f"{MASTER_KEY_ENV} is a publicly known placeholder: refusing to start "
             "(it is no authentication). Generate your own key: "
             'echo "sk-$(openssl rand -hex 32)". docs/DEPLOY.md, "Fertige Images".'
         )
     if not isinstance(key, str) or not _MASTER_KEY_FORM.fullmatch(key):
-        raise ValueError(
+        _fail_closed(
             f"{MASTER_KEY_ENV} is missing, empty or malformed: refusing to start "
             "without authentication (fail-closed). Set it to a value of the form "
             "'sk-' followed by at least 32 characters without spaces, e.g. "
@@ -958,29 +991,29 @@ def _require_login_credentials() -> None:
     password = os.environ.get(UI_PASSWORD_ENV)
     if password is None:
         if _admin_ui_enabled():
-            raise ValueError(
+            _fail_closed(
                 f"{UI_PASSWORD_ENV} is not set while the admin UI is enabled: refusing "
                 "to start. Set a password of your own, e.g. openssl rand -hex 32, or "
                 f"switch the UI off with {DISABLE_ADMIN_UI_ENV}=True. docs/DEPLOY.md."
             )
     elif password.strip().lower() in KNOWN_PLACEHOLDER_PASSWORDS:
-        raise ValueError(
+        _fail_closed(
             f"{UI_PASSWORD_ENV} is a publicly known placeholder: refusing to start "
             "(it is no authentication). Generate your own with: openssl rand -hex 32. "
             "docs/DEPLOY.md."
         )
     elif not password.strip():
-        raise ValueError(
+        _fail_closed(
             f"{UI_PASSWORD_ENV} is empty: refusing to start (an empty admin password "
             "is an open login). Set one, e.g. openssl rand -hex 32. docs/DEPLOY.md."
         )
     elif len(password.strip()) < MIN_UI_PASSWORD_LENGTH:
-        raise ValueError(
+        _fail_closed(
             f"{UI_PASSWORD_ENV} is shorter than {MIN_UI_PASSWORD_LENGTH} characters: "
             "refusing to start. Generate one, e.g. openssl rand -hex 32. docs/DEPLOY.md."
         )
     if _database_password_is_known(database_url):
-        raise ValueError(
+        _fail_closed(
             "DATENSCHLEUSE_DB_PASSWORD (the password in DATABASE_URL) is a publicly "
             "known placeholder: refusing to start. Set your own, e.g. "
             "openssl rand -hex 32; for an existing database see docs/DEPLOY.md, "
@@ -993,13 +1026,35 @@ class DatenschleuseBlocked(Exception):
     pre_call-Hook geworfene Exception als Guardrail-Block -> Request wird
     NICHT ans LLM weitergereicht (kein unmaskiertes PII verlaesst das System).
 
-    Block contract: LiteLLM 1.97.0 builds the error response from the
-    attributes ``status_code``, ``type``, ``param``, ``message``, ``headers``
-    and ``provider_specific_fields`` (generic path of
-    ``_handle_llm_api_exception``). In compat mode only ``headers`` and
-    ``provider_specific_fields`` are new, so status, type and message stay
-    exactly what clients saw before. ``code`` in the body cannot carry the
-    stable identifier: LiteLLM always writes the HTTP status there."""
+    Block contract: LiteLLM builds the error response from the attributes
+    ``status_code``, ``type``, ``param``, ``message``, ``headers`` and
+    ``provider_specific_fields`` (generic path of
+    ``_handle_llm_api_exception``). ``code`` in the body cannot carry the
+    stable identifier: LiteLLM always writes the HTTP status there. The
+    stable, contractual identifier is ``provider_specific_fields.datenschleuse``
+    plus the ``x-datenschleuse-error`` header (docs/foundation/security-baseline.md,
+    "Block-Antwort") -- never ``type``/``param``/``message``.
+
+    Security-Audit finding (verified empirically with
+    ``test/smoke-images.sh`` and manual requests against a real LiteLLM
+    1.111.0 proxy): under LiteLLM 1.97.0, an exception without ``type``/
+    ``param`` attributes fell back to the literal string ``"None"`` for
+    both on the wire. LiteLLM 1.111.0 added a deliberate rule (see
+    ``litellm/proxy/common_utils/openai_error_payload.py``,
+    ``openai_error_type``/``openai_error_param``, constant
+    ``STRINGIFIED_NONE``): a carried value that equals the literal string
+    ``"None"`` is now treated as "not carried" and replaced by a status-code
+    derived value. That rule applies regardless of whether this class
+    supplies the literal ``"None"`` itself or omits the attribute -- both
+    reach the same LiteLLM fallback. Measured result in compat mode (HTTP
+    500): ``type`` is now ``"internal_server_error"`` and ``param`` is JSON
+    ``null``, no longer the literal ``"None"`` string. Strict mode is
+    unaffected: its ``type`` is the real value ``BLOCK_CODE``, which is not
+    ``"None"`` and therefore never hits that LiteLLM fallback. In both
+    modes the block still fires reliably and ``headers`` and
+    ``provider_specific_fields`` -- the actual contract -- stay exactly as
+    documented; only the two non-contractual values changed, and only in
+    compat mode."""
 
     def __init__(self, message: str = "", *, reason: Optional[str] = None) -> None:
         super().__init__(message)
@@ -1030,9 +1085,11 @@ class DatenschleuseBlocked(Exception):
         return 422 if _block_response_mode() == "strict" else 500
 
     def __getattr__(self, name: str) -> Any:
-        # ``type`` only exists in strict mode. In compat mode LiteLLM's own
-        # fallback (the string "None") stays in charge -- byte-identical to
-        # the response before this contract existed.
+        # ``type`` only exists in strict mode. In compat mode this raises
+        # AttributeError on purpose (see class docstring):
+        # LiteLLM 1.111.0 maps a missing ``type``/``param`` to the same
+        # status-derived value it would use for the literal string "None",
+        # so supplying "None" ourselves would change nothing on the wire.
         if name == "type" and _block_response_mode() == "strict":
             return BLOCK_CODE
         raise AttributeError(name)
@@ -1486,7 +1543,35 @@ class DatenschleuseGuardrail(_GuardrailBase):
     """Custom Guardrail: maskiert PII vor dem LLM (pre_call) und
     re-identifiziert die Antwort streaming-sicher (post_call)."""
 
-    def __init__(
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Duenner Wrapper um :meth:`_init_checked` (Security-Finding: fehlender
+        Fail-Closed-Schutz fuer den gesamten Konstruktor).
+
+        Die fruehere Umstellung einzelner Zeilen auf ``_fail_closed`` war eine
+        Korrektur von drei Stellen, kein Verschluss der Klasse: jede weitere
+        nackte ``int()``/``float()``-Umwandlung im Konstruktor-Koerper (z.B.
+        ``:1740`` ueber ``DATENSCHLEUSE_STATE_TTL_SECONDS``) wirft weiterhin
+        ein rohes ``ValueError``/``TypeError``, das LiteLLM 1.111.0s
+        ``init_guardrails.py`` abfaengt und den Proxy klaglos OHNE Guardrail
+        startet -- die Maskierung faellt dann komplett weg, ohne dass der
+        Fehler den Aufrufer je erreicht.
+
+        Dieser Wrapper schliesst die Klasse statt einzelner Stellen: JEDES
+        ``ValueError``/``TypeError`` aus dem gesamten Aufbau -- heute wie bei
+        jedem kuenftigen Parameter -- laeuft durch ``_fail_closed`` und damit
+        (im Image, mit ``DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT``) durch
+        ``os._exit`` VOR LiteLLMs ``except``-Block. Alle drei Fehlerklassen,
+        die bewusst NICHT hierueber laufen sollen (``SensitivityConfigError``,
+        ``StopwordConfigError``, ``QiStateError``), erben nicht von
+        ``ValueError``/``TypeError`` (siehe die jeweiligen Modulewerte) und
+        bleiben deshalb unberuehrt -- sie fallen weiterhin unveraendert durch.
+        """
+        try:
+            self._init_checked(*args, **kwargs)
+        except (ValueError, TypeError) as exc:
+            _fail_closed(f"Guardrail-Aufbau fehlgeschlagen: {exc}")
+
+    def _init_checked(
         self,
         presidio_analyzer_url: Optional[str] = None,
         language: str = "de",
@@ -1568,11 +1653,11 @@ class DatenschleuseGuardrail(_GuardrailBase):
         # Begruendung, findet sie hinfaellig und kippt die Entscheidung.
         # Deshalb ist die Zusage jetzt wahr gemacht statt abgeschwaecht.
         if policy not in IMAGE_POLICIES:
-            raise ValueError(
+            _fail_closed(
                 f"image_policy={policy!r} unbekannt — erlaubt: {', '.join(sorted(IMAGE_POLICIES))}"
             )
         if policy == "redact" and not self.image_redactor_url:
-            raise ValueError(
+            _fail_closed(
                 "image_policy='redact' ohne image_redactor_url/"
                 "PRESIDIO_IMAGE_REDACTOR_API_BASE — der Dienst muss erreichbar "
                 "konfiguriert sein, sonst waere jedes Bild ein Blindflug."
@@ -1588,7 +1673,7 @@ class DatenschleuseGuardrail(_GuardrailBase):
         # of silently picking a shape the operator did not ask for.
         block_mode = str(os.getenv(BLOCK_RESPONSE_ENV) or "").strip().lower() or "compat"
         if block_mode not in BLOCK_RESPONSE_MODES:
-            raise ValueError(
+            _fail_closed(
                 f"{BLOCK_RESPONSE_ENV}={block_mode!r} unbekannt -- erlaubt: "
                 f"{', '.join(BLOCK_RESPONSE_MODES)}"
             )

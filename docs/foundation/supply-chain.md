@@ -24,7 +24,7 @@ Dieses Dokument regelt drei Dinge:
 Jede Image-Referenz im Repo trägt einen **Versions-Tag UND einen Digest**:
 
 ```
-ghcr.io/berriai/litellm:v1.97.0@sha256:468c25f3...
+ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46
 ```
 
 - Der **Digest** ist die Garantie. Er ist der Hash des Manifests; er kann sich
@@ -42,11 +42,11 @@ Merge auf `main`. Zwei `docker compose up` am selben Nachmittag konnten
 unterschiedliche Software starten, und im Nachhinein war nicht mehr feststellbar,
 welche.
 
-### Aktueller Stand (2026-08-19)
+### Aktueller Stand (2026-11-28)
 
 | Datei | Service | Referenz |
 |-------|---------|----------|
-| `litellm/Dockerfile` | LiteLLM-Basis | `ghcr.io/berriai/litellm:v1.97.0@sha256:468c25f35f3e5ec4e414974f00deab93337b1b4d9953cabcfd3722e59415f834` |
+| `litellm/Dockerfile` | LiteLLM-Basis | `ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46` |
 | `presidio/Dockerfile.analyzer` | Analyzer-Basis | `mcr.microsoft.com/presidio-analyzer:2.2.362@sha256:286e3fa7f3a7426e775e8564fe1870f1ba8f999d3ab8bbb8cc46a44355d9d6e9` |
 | `docker-compose.yml` | Postgres | `postgres:16.15-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685` |
 | `docker-compose.yml` | Anonymizer | `mcr.microsoft.com/presidio-anonymizer:2.2.362@sha256:a10a12a2a613d13cf29d3ad3641e3258444dd8c90403dd644a0a114c472c2483` |
@@ -633,11 +633,23 @@ Was beim Bau gilt:
   der vier nicht mehr mitbringt, wäre eine ungepinnte Version geladen worden.
   Jetzt stehen die exakten Versionen in `litellm/runtime-pins.txt`; der Bau
   bricht ab, wenn eine abweicht (`litellm/check_runtime_pins.py`).
-- **Analyzer: genau ein Download, mit Prüfsumme.** Das Sprachmodell kommt als
-  Wheel von den GitHub-Releases von `explosion/spacy-models`, Version und
-  sha256 fest im Dockerfile (Bau-Argument `SPACY_MODEL`). `sha256sum -c`
-  prüft vor `pip install --no-index --no-deps`. Vorher löste
-  `spacy download` „eine passende Version" zur Bauzeit auf.
+- **Analyzer: jeder Download mit Prüfsumme, nichts ungeprüft aus dem Netz.**
+  Das Sprachmodell kommt als Wheel von den GitHub-Releases von
+  `explosion/spacy-models`, Version und sha256 fest im Dockerfile
+  (Bau-Argument `SPACY_MODEL`). `sha256sum -c` prüft vor
+  `pip install --no-index --no-deps`. Vorher löste `spacy download` „eine
+  passende Version" zur Bauzeit auf.
+
+  Dieselbe Prüf-vor-Installation-Disziplin gilt für die drei
+  Python-Pakete, die `presidio/Dockerfile.analyzer` zusätzlich zur Basis
+  installiert (`certifi`, `filelock`, `urllib3` — Begründung und Hashes in
+  `presidio/analyzer-pins.txt`, gepinnt gegen die PyPI-JSON-API):
+  `pip install --no-deps --require-hashes -r presidio/analyzer-pins.txt`
+  bricht den Bau ab, wenn ein Artefakt nicht zur hinterlegten Prüfsumme passt.
+  Alle übrigen, von Microsoft fürs eigene Image installierten
+  Paket-Werkzeuge (`poetry` und seine Dependency-Kette) sind dagegen
+  entfernt, nicht gepinnt — sie laufen im Analyzer nie (siehe Begründung in
+  `presidio/Dockerfile.analyzer`).
 - **Keine Netz-Abrufe beim Start**: LiteLLMs Kostentabelle lokal
   (`LITELLM_LOCAL_MODEL_COST_MAP`), die Public-Suffix-Liste für den
   E-Mail-Recognizer wird beim Bau aus dem Schnappschuss des gepinnten

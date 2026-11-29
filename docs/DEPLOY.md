@@ -144,11 +144,11 @@ Was die Images ohne weitere Konfiguration mitbringen:
   Socket entstünde sonst im schreibgeschützten Arbeitsordner).
 - **Keine API-Doku-Seiten** (`/docs`, `/redoc`, `/openapi.json` antworten 404)
   und **Admin-UI aus** (`DISABLE_ADMIN_UI=True`). Gemessen gegen LiteLLM
-  1.97.0: Das UI meldet sich dann als abgeschaltet und verweigert die
-  SSO-Anmeldung; die statischen Dateien unter `/ui` werden weiter
-  ausgeliefert, und ohne Datenbank kann keine UI-Sitzung entstehen. Wer das UI
-  will, setzt `DISABLE_ADMIN_UI=False` und betreibt die Datenbank wie im
-  Repo-Compose.
+  1.97.0 (nicht erneut gegen 1.111.0 gemessen): Das UI meldet sich dann als
+  abgeschaltet und verweigert die SSO-Anmeldung; die statischen Dateien
+  unter `/ui` werden weiter ausgeliefert, und ohne Datenbank kann keine
+  UI-Sitzung entstehen. Wer das UI will, setzt `DISABLE_ADMIN_UI=False` und
+  betreibt die Datenbank wie im Repo-Compose.
 - **Bilder blockiert** (`DATENSCHLEUSE_IMAGE_POLICY=block`).
 - **Kein Start ohne Master-Key.** (Image: `ENV DATENSCHLEUSE_REQUIRE_MASTER_KEY=true`;
   die drei Compose-Dateien dieses Repos setzen den Schalter zusätzlich selbst
@@ -161,8 +161,9 @@ Was die Images ohne weitere Konfiguration mitbringen:
   LiteLLM nur warnen und jede Anfrage durchlassen, obwohl der Proxy im Container
   auf `0.0.0.0` lauscht. Geprüft wird der Schlüssel, den LiteLLM aus deiner
   Konfiguration auflöst (nicht nur die Variable). Gemessen mit LiteLLM 1.97.0
-  ohne Docker (Prozess-Exit-Code selbst gelesen, 2026-11-21): ohne Schlüssel
-  und mit `bad-key` bricht der Start ab, Exit-Code 3 (das Log endet mit
+  ohne Docker (Prozess-Exit-Code selbst gelesen, 2026-11-21; nicht erneut
+  gegen 1.111.0 gemessen): ohne Schlüssel und mit `bad-key` bricht der
+  Start ab, Exit-Code 3 (das Log endet mit
   „Application startup failed“); mit `sk-` plus 40 Zeichen Start. Der Image-Test dazu (`test/smoke-images.sh`)
   lief noch nicht, weil hier kein Docker vorhanden war. Nur wer bewusst ohne
   Anmeldung hinter einem eigenen Gateway arbeitet, schaltet die Prüfung mit
@@ -171,6 +172,34 @@ Was die Images ohne weitere Konfiguration mitbringen:
   Die Prüfung erzwingt die Form (`sk-` plus mindestens 32 Zeichen) und
   weist bekannte Platzhalter ab; ob ein Schlüssel zufällig und geheim ist,
   kann sie nicht beurteilen: Ein Wert wie `sk-` plus 32-mal `a` besteht.
+- **Fehlgeschlagene Start-Prüfungen beenden den Prozess hart**
+  (Image: `ENV DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT=true`). Hintergrund: Ab
+  LiteLLM 1.111.0 fängt `init_guardrails_v2` ein `ValueError`/`TypeError`,
+  das beim Bau eines Guardrails auftritt, selbst ab und startet den Proxy
+  danach OHNE Guardrail weiter — nur eine Warnung im Log, kein Absturz. Ohne
+  diesen Schalter würde jede fehlgeschlagene Prüfung beim Aufbau der
+  Guardrail — Start-Prüfungen wie Master-Key, Admin-UI-Passwort und
+  Datenbank-Passwort ebenso wie jede Konfigurationsprüfung (z. B.
+  `image_policy`, `DATENSCHLEUSE_BLOCK_RESPONSE`, `DATENSCHLEUSE_STATE_TTL_SECONDS`
+  oder `presidio_score_threshold`) — nicht mehr fail-closed wirken, sondern
+  genau die Lücke öffnen, die sie schließen sollen: ein Proxy, der ohne jede
+  Anmeldeprüfung läuft, oder einer, der einen falsch geschriebenen
+  Konfigurationswert (z. B. `DATENSCHLEUSE_IMAGE_POLICY=blockk`) ohne
+  Maskierung durchlässt statt den Start zu verweigern. Das gilt nicht nur für
+  eine aufgezählte Liste: `DatenschleuseGuardrail.__init__` umschließt den
+  gesamten Konstruktor-Aufbau (`_init_checked`) mit einem einzigen
+  `except (ValueError, TypeError)`, das in `_fail_closed` läuft — jede
+  heutige UND jede künftige Prüfung in diesem Konstruktor ist damit
+  automatisch erfasst, ohne dass diese Liste bei jeder neuen Prüfung
+  separat nachgezogen werden müsste. Mit dem Schalter beendet eine
+  fehlgeschlagene Prüfung den Prozess stattdessen über `os._exit`, bevor
+  LiteLLM die Ausnahme abfangen kann (`litellm/datenschleuse_guardrail.py`,
+  `_fail_closed`). Das Image setzt den Schalter standardmäßig
+  (`litellm/Dockerfile`); die Compose-Dateien dieses Repos setzen ihn nicht
+  eigens, sondern erben den Image-Default. Wer ihn — bewusst oder etwa über
+  ein eigenes `environment:` in `docker-compose.override.yml` — auf einen der
+  Opt-out-Werte (`false`, `0`, `no`, `off`) setzt, bekommt diese
+  Fail-open-Lücke zurück. Nicht empfohlen.
 
 Pflicht-Variablen bleiben dieselben wie oben (`DATENSCHLEUSE_MASTER_KEY`,
 `DATENSCHLEUSE_STATE_KEY`, solange `qi_risk_preset` gesetzt ist, und der
@@ -288,8 +317,9 @@ Guardrail, auf jedem ausgelieferten Startweg):
 | Passwort in `DATABASE_URL` (`DATENSCHLEUSE_DB_PASSWORD`) | kein bekannter Beispielwert; der Proxy prüft das Passwort nur gegen bekannte Beispielwerte, nicht auf Länge (die Datenbank kann extern sein) |
 
 Die Passwörter werden geprüft, sobald `DATABASE_URL` gesetzt ist, auch bei
-`DISABLE_ADMIN_UI=True`: In LiteLLM 1.97.0 ignoriert `POST /login` diesen
-Schalter und meldet jeden als Admin an, der `UI_USERNAME`/`UI_PASSWORD` kennt;
+`DISABLE_ADMIN_UI=True`: In LiteLLM 1.97.0 (nicht erneut gegen 1.111.0
+gemessen) ignoriert `POST /login` diesen Schalter und meldet jeden als
+Admin an, der `UI_USERNAME`/`UI_PASSWORD` kennt;
 ein gesetzter, aber leerer `UI_PASSWORD` bleibt leer. (Gemessen ohne Docker mit
 dem echten Proxy: leeres Passwort, `DISABLE_ADMIN_UI=True` → die Anmeldung
 kommt bis zum Datenbankschritt, ein falsches Passwort wird mit 401 abgelehnt.)
@@ -455,8 +485,8 @@ value“ für alle erzeugten Variablen), mit `--env-file .env` löst die Datei a
 (Rückgabewert 0). `exec` und `down` brechen ohne die Werte ebenfalls schon beim
 Auflösen ab; mit vollständiger `.env` kommen sie bis zur Verbindung zum Daemon,
 der hier fehlt. Ob die Befehle gegen einen laufenden Daemon tun, was hier
-steht, ist nicht gemessen; der echte Proxy (LiteLLM 1.97.0, ohne Docker) lehnt
-die Fälle der Tabelle oben ab.
+steht, ist nicht gemessen; der echte Proxy (LiteLLM 1.97.0, ohne Docker;
+nicht erneut gegen 1.111.0 gemessen) lehnt die Fälle der Tabelle oben ab.
 
 ### Fehlersuche: ausführliche Logs
 

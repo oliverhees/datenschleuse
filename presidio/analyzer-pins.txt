@@ -1,0 +1,20 @@
+# Exact versions AND hashes of the three packages presidio/Dockerfile.analyzer
+# installs on top of the base image. Format: pip requirements file, one
+# `name==version --hash=sha256:...` per line, installed with
+# `pip install --no-deps --require-hashes` so nothing unverified reaches the
+# PII-handling container -- the artifact must match the hash BEFORE pip
+# installs it, same discipline as the spaCy model wheel below in the
+# Dockerfile. Hashes verified on 2026-11-29 against the PyPI JSON API
+# (https://pypi.org/pypi/<name>/<version>/json, key urls[].digests.sha256).
+#
+# These three are not removable like the rest of the base image's unused
+# package-manager tooling (see Dockerfile.analyzer comment above this file's
+# COPY): requests (a real runtime dependency of spacy and tldextract) needs
+# urllib3 and certifi, and tldextract itself needs filelock.
+#
+# Update procedure: together with the base-image digest
+# (docs/foundation/supply-chain.md, "Digest-Update") whenever Trivy finds a
+# fixable HIGH/CRITICAL in one of these three.
+certifi==2026.10.18 --hash=sha256:73191c47aaa79da394e8fee2dbc2ec827432cab56311122c9e47abf79e390f62
+filelock==4.2.1 --hash=sha256:7be2662e9e826b9bba28afc0f843a123280d799a2ea44bb5d35ccec67905ae44
+urllib3==2.8.0 --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
