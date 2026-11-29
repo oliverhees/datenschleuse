@@ -2,45 +2,22 @@
 *.log
 __pycache__/
 .DS_Store
-# --- .claude/: Prozess gehoert ins Repo, Laufzeitzustand nicht -----------
-# Frueher stand hier pauschal `.claude/`. Damit lagen ALLE Prozess-Gates
-# dieses Projekts ausserhalb von Git: Stop-Gate, Guard, Verdict-Skript,
-# Rollendefinitionen, Slash-Befehle. Die Verfassung schrieb Prozesse vor,
-# deren Ausfuehrung nicht mitgeliefert wurde. Begruendung, Befunde und
-# Messwerte: docs/adr/0004-prozess-infrastruktur-versionieren.md
+# --- .claude/ und .cursor/: Editor- und Agenten-Konfiguration ------------
+# Dieses Repository liefert KEINE Editor- oder Agenten-Hooks mit. Frueher lag
+# hier eine Allow-List, die `.claude/agents/`, `.claude/commands/`,
+# `.claude/hooks/` und `.claude/settings.json` ausdruecklich ins Repo holte.
+# Das war ein Fehler mit genau einer Fehlerrichtung: Wer dieses oeffentliche
+# Repo klont und in einem Agenten-Editor oeffnet, fuehrt dann Shell-Skripte
+# AUS DEM REPO aus -- mit seinen Zugangsdaten und seinem Netz, ohne es
+# anzustossen. Und jeder kuenftige Pull Request auf diese Dateien waere
+# Codeausfuehrung bei allen Maintainern, verpackt als Prozessverbesserung.
+# Begruendung, Alternativen und Grenzen: docs/adr/0008-keine-mitgelieferten-agenten-hooks.md
 #
-# Bewusst als ALLOW-LIST formuliert, nicht als Deny-List. Die Fehler-
-# richtung ist der Punkt: Bei einer Deny-List landet die naechste, noch
-# unbekannte Laufzeitdatei automatisch IM Repo. Hier landet sie automatisch
-# draussen, und wer eine neue Prozessdatei aufnehmen will, muss das
-# ausdruecklich hinschreiben.
-#
-# GRENZE DIESER ZUSAGE, damit sie nicht mehr verspricht als sie haelt: Sie
-# gilt fuer alles DIREKT unter .claude/. Eine Ebene tiefer greift sie nicht
-# -- `.claude/hooks/state.json` waere NICHT ignoriert, weil die Negation das
-# ganze Verzeichnis wieder hereinholt. Heute schreibt dort nichts hinein;
-# faengt ein Hook damit an, gehoert seine Zustandsdatei ausdruecklich in
-# diese Datei. Bewusst nicht ueber Dateityp-Filter geloest
-# (`!.claude/hooks/*.sh`): Der wuerde eine legitime neue Nicht-.sh-Datei
-# lautlos aus dem Repo halten -- und genau diese Fehlerklasse ist der Grund,
-# aus dem es dieses ADR ueberhaupt gibt.
-#
-# Warum das keine Kosmetik ist: `verdict.sh` bricht ab, sobald
-# `git status --porcelain` etwas anderes als `?? .gates/` meldet. EINE
-# nicht ignorierte Laufzeitdatei legt damit alle Gate-Verdicts im Projekt
-# still -- lautlos, weil niemand den Zusammenhang vermutet.
-.claude/*
-!.claude/agents/
-!.claude/commands/
-!.claude/hooks/
-!.claude/settings.json
-# Fallback-Marker: Faellt scope.sh aus, schreiben track.sh und stop-gate.sh
-# direkt neben das Arbeitsverzeichnis statt nach .claude/scopes/. Ohne
-# CLAUDE_PROJECT_DIR kann das jedes Unterverzeichnis treffen, nicht nur die
-# Repo-Wurzel -- deshalb pfadunabhaengig.
-**/.last_code_edit
-**/.last_test_run
-**/.stop_block_count
+# Bewusst eine pauschale Sperre und keine Allow-List: Eine Allow-List muesste
+# bei jeder neuen Datei richtig gepflegt werden, und ein Fehler dabei zieht
+# genau die Klasse von Dateien ins Repo, die hier nie landen soll.
+.claude/
+.cursor/
 docker-compose.override.yml
 local-cockpit-test/
 test/e2e/artifacts/

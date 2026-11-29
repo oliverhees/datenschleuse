@@ -9,7 +9,7 @@ rules/.custom-rules-*.tmp
 .git
 .github
 .claude
-.gates
+.cursor
 test
 docs
 tools
