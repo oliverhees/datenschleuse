@@ -24,10 +24,11 @@ nicht angenommen werden.
 
 ## Projektmanagement
 
-Wir nutzen ausschließlich **[GitHub Issues](../../issues)** — kein Plane,
-kein Trello, kein externes Tool. Wenn du einen Bug findest, ein Feature
+Öffentliche Fehler und Wünsche laufen ausschließlich über
+**[GitHub Issues](../../issues)**. Wenn du einen Bug findest, ein Feature
 willst oder an etwas arbeitest: Issue aufmachen oder ein bestehendes
-kommentieren, damit alle den Stand nachvollziehen können.
+kommentieren, damit alle den Stand nachvollziehen können. Ein anderes
+öffentliches Board gibt es nicht.
 
 ## Lokal entwickeln
 

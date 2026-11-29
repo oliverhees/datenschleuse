@@ -11,9 +11,9 @@
 #  3. `expired_at` ist Pflicht und liegt höchstens 90 Tage in der Zukunft.
 #     Danach wird der Fund wieder blockierend — eine Ausnahme ist eine
 #     Vertagung, keine Freigabe.
-#  4. Jeder Eintrag nennt das Plane-Work-Item, unter dem die Ausnahme
-#     entschieden wurde. Ausnahmen der Stufe High/Critical genehmigt nach
-#     Gesetz 5 ausschließlich Oliver.
+#  4. Jeder Eintrag nennt die Aufgabe, unter der die Ausnahme entschieden
+#     wurde. Ausnahmen der Stufe High/Critical genehmigt nach Gesetz 5
+#     ausschließlich Oliver.
 #  5. Nichts wird hier eingetragen, um einen roten PR grün zu bekommen. Der
 #     Normalfall bei einem blockierenden Fund ist: Dependency hochziehen oder
 #     Image-Digest aktualisieren (docs/foundation/supply-chain.md §1).

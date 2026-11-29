@@ -1,13 +1,13 @@
 # Branch-Protection aktivieren (main-protection Ruleset)
 
-Gesetz 4 der Verfassung sagt: niemals direkt auf `main`, immer PR. Bis heute
-wird das **nur durch einen lokalen Git-Hook** durchgesetzt. Ein lokaler Hook
-greift nicht, wenn jemand ausserhalb einer Claude-Session pusht, den Hook
-umgeht oder auf einem anderen Rechner arbeitet. Serverseitig war `main`
-ungeschuetzt.
+Gesetz 4 der Verfassung sagt: niemals direkt auf `main`, immer PR. Durchsetzen
+kann das nur der Server. Lokale Git-Hooks, die es frueher hier taten, liefert
+dieses Repository nicht mehr mit (`docs/adr/0008-keine-mitgelieferten-agenten-hooks.md`):
+ein lokaler Hook greift ohnehin nicht, wenn jemand auf einem anderen Rechner
+arbeitet oder ihn umgeht.
 
-Dieses Dokument ist der Laufzettel, um das zu aendern: ein Befehl zum
-Aktivieren, einer zum Pruefen, einer zum Zurueckdrehen.
+Dieses Dokument ist die Anleitung dazu: ein Befehl zum Aktivieren, einer zum
+Pruefen, einer zum Zurueckdrehen.
 
 > **Status: NICHT aktiviert.** Die Aktivierung ist eine Governance-Entscheidung
 > und trifft ausschliesslich Oliver. Die Vorlage ist vorbereitet und gegen die
@@ -29,9 +29,9 @@ $ gh api repos/oliverhees/datenschleuse/branches/main/protection
 ```
 
 Kein Ruleset, keine klassische Branch-Protection, kein required Status-Check.
-Konkret heisst das: ein direkter Push auf `main` geht durch, und der komplette
-Laufzettel (`gates`, `test`, `syntax-check`, `security`) darf rot sein, ohne
-einen Merge zu verhindern.
+Konkret heisst das: ein direkter Push auf `main` geht durch, und alle Checks
+(`test`, `syntax-check`, `security`) duerfen rot sein, ohne einen Merge zu
+verhindern.
 
 ---
 
@@ -44,7 +44,7 @@ Datei: [`.github/ruleset-main-protection.json`](../.github/ruleset-main-protecti
 | `deletion` | `main` kann nicht geloescht werden |
 | `non_fast_forward` | kein Force-Push auf `main` (Gesetz 4) |
 | `pull_request` | kein direkter Push — jede Aenderung braucht einen PR |
-| `required_status_checks` | `test`, `syntax-check`, `security`, `gates` muessen gruen sein |
+| `required_status_checks` | `test`, `syntax-check`, `security` muessen gruen sein |
 
 `strict_required_status_checks_policy: true` verlangt zusaetzlich, dass der
 Branch vor dem Merge auf dem Stand von `main` ist.
@@ -64,10 +64,15 @@ letzten PRs geprueft (nicht gegen die YAML-Datei allein):
 $ gh api repos/oliverhees/datenschleuse/commits/<PR-HEAD-SHA>/check-runs \
     --jq '.check_runs[] | "\(.name) | \(.conclusion) | \(.app.slug) | \(.app.id)"'
 security      | success | github-actions | 15368
-gates         | success | github-actions | 15368
 syntax-check  | success | github-actions | 15368
 test          | success | github-actions | 15368
 ```
+
+Der frueher vierte Check `gates` ist entfallen, weil der zugehoerige Job und
+sein Skript entfernt wurden. **Ist das Ruleset bereits aktiv, muss der
+Repo-Eigentuemer `gates` dort abwaehlen** -- sonst wartet GitHub dauerhaft auf
+einen Check, den kein Job mehr meldet, und kein Pull Request ist mehr
+mergebar. Genau dieser Fall ist unten unter der Pflege-Regel beschrieben.
 
 `integration_id: 15368` in der Vorlage pinnt jeden Check auf die GitHub-Actions-
 App. Ohne diese ID wuerde ein beliebiger anderer App-Status mit dem passenden
@@ -75,11 +80,13 @@ Namen den Check erfuellen.
 
 ### Pflege-Regel
 
-**Wer einen Job in `.github/workflows/ci.yml` umbenennt, aendert im selben PR
-`.github/ruleset-main-protection.json` — und nach dem Merge das aktive Ruleset.**
-Sonst blockiert der alte Name jeden weiteren Merge. Diese Reihenfolge ist bewusst
-unbequem: erst Ruleset auf beide Namen erweitern, dann umbenennen, dann alten
-Namen entfernen.
+**Wer einen Job in `.github/workflows/ci.yml` umbenennt oder entfernt, aendert
+im selben PR `.github/ruleset-main-protection.json` — und nach dem Merge das
+aktive Ruleset.** Sonst blockiert der alte Name jeden weiteren Merge. Diese
+Reihenfolge ist bewusst unbequem: erst Ruleset auf beide Namen erweitern, dann
+umbenennen, dann alten Namen entfernen. Beim Entfernen eines Jobs ist die
+Reihenfolge umgekehrt: erst den Context aus dem aktiven Ruleset nehmen, dann
+den Job loeschen.
 
 ---
 
@@ -115,7 +122,7 @@ gh api repos/oliverhees/datenschleuse/rulesets/<ID> \
 ```
 
 Erwartet nach der Aktivierung: `["deletion","non_fast_forward","pull_request","required_status_checks"]`
-und die vier Contexts `test`, `syntax-check`, `security`, `gates`.
+und die drei Contexts `test`, `syntax-check`, `security`.
 
 Funktionale Gegenprobe (soll **fehlschlagen**):
 
@@ -164,8 +171,10 @@ mitlaufen.
 GitHub laesst niemanden den eigenen PR approven. Oliver ist der einzige Mensch
 im Repo, Agents koennen nicht approven. Bei `1` waere jeder PR, den Oliver
 selbst aufmacht, dauerhaft nicht mergebar — eine Blockade ohne Sicherheitsgewinn.
-Die Qualitaetssicherung leistet hier nicht ein Klick, sondern der Laufzettel:
-`gates` erzwingt SHA-gepinnte Security- und QA-Verdicts, `test` erzwingt Gesetz 2.
+Die Qualitaetssicherung leistet hier nicht ein Klick, sondern die CI: `test`
+erzwingt Gesetz 2, `security` den Secrets- und CVE-Scan. Die inhaltliche
+Pruefung (Sicherheit, Qualitaet, Doku, QA) laeuft ausserhalb dieses Repos und
+schlaegt sich im Pull Request nieder, nicht in Dateien im Repo.
 
 Ehrlich dazu: `dismiss_stale_reviews_on_push: true` ist bei 0 erforderlichen
 Approvals wirkungslos und steht nur da, damit die Einstellung stimmt, falls die
@@ -189,22 +198,19 @@ nicht beim Direkt-Push) statt `"always"`.
 
 ### E3 — Welche Checks sind required?
 
-**Vorschlag: alle vier — `test`, `syntax-check`, `security`, `gates`.**
+**Vorschlag: alle drei — `test`, `syntax-check`, `security`.**
 
-- `gates` — ohne diesen Check ist der ganze Laufzettel (Security-/QA-/UX-Verdicts,
-  SHA-Pinning gegen veraltete Audits) unverbindlich. Das ist der wichtigste der vier.
 - `test` — Gesetz 2, kein Code ohne gruene Tests.
-- `security` — Gesetz 5, gitleaks-Secrets-Scan.
+- `security` — Gesetz 5, gitleaks-Secrets-Scan und das CVE-Gate.
 - `syntax-check` — billig, schnell, faengt kaputte Python-Dateien.
 
-Alle vier laufen bei jedem PR gegen `main`: der Workflow hat keine `paths`-Filter
+Alle drei laufen bei jedem PR gegen `main`: der Workflow hat keine `paths`-Filter
 und keine Job-`if`-Bedingungen, es kann also kein Job stillschweigend
-uebersprungen werden und den Merge blockieren. Alle vier waren auf den PRs #5 und
-#6 gruen — sie sind erprobt, nicht theoretisch.
+uebersprungen werden und den Merge blockieren.
 
-Zu bedenken: `gates` und `security` haengen an externen Faktoren (Verdict-Dateien
-bzw. der gitleaks-Action). Faellt eines davon aus, blockiert es zu Recht — der
-Umgang damit steht unter "Wenn CI ausfaellt".
+Zu bedenken: `security` haengt an externen Faktoren (gitleaks-Action,
+Trivy-Datenbank). Faellt das aus, blockiert es zu Recht — der Umgang damit
+steht unter "Wenn CI ausfaellt".
 
 ---
 

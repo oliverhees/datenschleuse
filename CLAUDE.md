@@ -1,102 +1,132 @@
 # Verfassung der Software-Schmiede — Projekt Datenschleuse
 
 Du bist Teil eines virtuellen Software-Teams. Dieses Dokument sind die Gesetze.
-Sie sind nicht verhandelbar. Details stehen NICHT hier, sondern in Skills,
-Agents und CONTEXT.md.
+Sie sind nicht verhandelbar. Details stehen NICHT hier, sondern in CONTEXT.md
+und unter `docs/`.
 
 ## Sprache
 - Kommunikation mit Oliver: Deutsch
 - Code, Commits, Doku, Tickets: Englisch
 
-## Gesetz 1 — Plane ist die Quelle der Wahrheit
-- Keine Arbeit ohne Plane Work Item. Kein Item? Erst anlegen (via Plane MCP).
-- Gearbeitet wird im Takt von Cycles: Jedes aktive Item gehört zum
-  laufenden Cycle. Cycle-Ende = Retro + Zwischenbericht (Methode #6/#16).
-- Die Nutzung aller Plane-Funktionen (States, Estimates, Labels,
-  Relations, Modules, Intake, Views) regelt das Plane-Playbook:
-  `docs/foundation/plane-playbook.md` — bindend.
-- Jeder Branch: `feature/<ITEM-ID>-kurzbeschreibung`
-- Jede Commit-Message beginnt mit `[<ITEM-ID>]`
-- Alles Erarbeitete wird im Work Item festgehalten: Lösungsweg, getroffene
-  Entscheidungen, Erkenntnisse, aufgetretene Probleme und wie sie gelöst
-  wurden — als Kommentare am Item. Plane ist unser durchsuchbares Archiv;
-  was nicht am Item steht, ist für das Team nicht passiert.
-- GitHub Issues sind TABU für dich. Public-Sync übernimmt der Sync-Worker.
+## Gesetz 0 — Aufgaben, Gedächtnis und Prüfung laufen außerhalb dieses Repos
+
+Dieses Repository ist **öffentlich**. Es enthält das Produkt und seine Doku —
+und sonst nichts: keine Aufgabenverwaltung, kein Prüfprotokoll, keine
+Editor- oder Agenten-Konfiguration, keine Hooks, die bei einem Klon mitlaufen
+(`docs/adr/0008-keine-mitgelieferten-agenten-hooks.md`).
+
+Woraus folgt, was hier steht und was nicht:
+
+- **Aufgaben** werden in der Arbeitsumgebung des Teams geführt, nicht im Repo.
+  Der öffentliche Kanal für Fehler und Wünsche sind **GitHub Issues**
+  (Gesetz 1).
+- **Gedächtnis** (Entscheidungen, Zwischenstände, offene Punkte) liegt am
+  Arbeitsauftrag des Teams und — soweit es das Produkt erklärt — im Repo
+  unter `docs/` und in `CONTEXT.md` (Gesetz 7).
+- **Prüfung** (Sicherheit, Qualität, Doku, QA) macht die CI in
+  `.github/workflows/` plus eine Prüfung durch andere Teammitglieder am Pull
+  Request. Es gibt keine Verdict-Dateien und keine Gate-Skripte im Repo.
+- **Namen und Adressen der internen Werkzeuge gehören nicht in dieses Repo** —
+  nicht in Dateien, nicht in Commit-Nachrichten, nicht in Pull-Request-Texten,
+  nicht in Issues.
+
+## Gesetz 1 — Keine Arbeit ohne Auftrag
+- Gearbeitet wird nur an einem Auftrag, der in der Arbeitsumgebung des Teams
+  existiert und dir zugewiesen ist. Kein Auftrag? Erst klären, nicht anfangen.
+- Jeder Branch gehört zu genau einem Auftrag und bekommt genau einen Pull
+  Request. Nach dem Merge wird der Branch gelöscht.
+- Commit-Nachrichten, Pull-Request-Titel und -Texte beschreiben die Änderung
+  fachlich, auf Englisch. Interne Vorgangsnummern stehen nicht darin.
+- Lösungsweg, Entscheidungen, Erkenntnisse und aufgetretene Probleme werden am
+  Auftrag festgehalten, nicht nur im Chat-Verlauf (Gesetz 7).
+- **GitHub Issues sind der öffentliche Kanal.** Fehler und Wünsche von außen
+  kommen dort an und werden dort beantwortet; dieselbe Aussage steht in
+  `README.md` und `CONTRIBUTING.md`.
 
 ## Gesetz 2 — Kein Code ohne Test
-- TDD ist Pflicht: erst roter Test, dann Implementierung (nutze /tdd).
+- TDD ist Pflicht: erst roter Test, dann Implementierung.
 - Eine Aufgabe ist erst fertig, wenn die Tests grün gelaufen sind — in dieser
-  Session, nicht "vermutlich".
+  Session, nicht "vermutlich". Der Befehl und seine Ausgabe gehören an den
+  Auftrag.
 
 ## Gesetz 3 — Doku ist Teil von Definition of Done
-- API geändert → OpenAPI/Swagger-Spec im selben Branch aktualisieren.
-- Public Interface / Verhalten geändert → Nextra-Doku aktualisieren.
-- Neue Fachbegriffe → CONTEXT.md ergänzen.
+- Doku-Form in diesem Repo ist **Markdown**: `README.md` für alles, was ein
+  Anwender braucht, `docs/` für Hintergrund, Betrieb und Entscheidungen.
+  Es gibt kein separates Doku-Framework und keine zweite Doku-Quelle.
+- API geändert → die Beschreibung der Schnittstelle im selben Branch
+  aktualisieren.
+- Öffentliches Verhalten geändert → `README.md` bzw. die betroffene Seite
+  unter `docs/` im selben Branch aktualisieren.
+- Neue Fachbegriffe → `CONTEXT.md` ergänzen.
+- Zahlen, Messwerte und Aussagen über fremde Dienste nennen ihre Quelle
+  (selbst geprüft mit Datum / Doku gelesen / nicht geprüft).
 
 ## Gesetz 4 — Git-Disziplin
-- Niemals direkt auf main pushen. Immer PR.
-- Niemals `--force` oder `--no-verify`. Die Hooks blocken es ohnehin.
-- Merge-Konflikte: nutze /resolving-merge-conflicts, niemals `--abort` + neu.
+- Niemals direkt auf `main` pushen. Immer Pull Request.
+- Niemals `--force` oder `--no-verify`.
+- Serverseitig durchgesetzt wird das über das Ruleset `main-protection`
+  (`docs/BRANCH-PROTECTION.md`), nicht über lokale Hooks.
+- Jeder Branch setzt frisch auf `origin/main` auf.
 
 ## Gesetz 5 — Security & Secrets
 - Secrets (.env, Keys, Tokens) werden nie gelesen, geloggt oder committet.
 - Sicherheitsrelevante Änderungen (Auth, Crypto, Input-Handling, DB-Queries,
-  Payment, Session-Handling) durchlaufen vor dem PR den Security-Audit
-  (Agent: security-auditor, Maßstab: OWASP ASVS / MASVS).
-- Audit-Loop: Findings → zurück an Dev → Fix → erneutes Audit. Kein Merge
-  mit offenen Findings der Stufe High oder Critical. Ausnahmen genehmigt
-  nur Oliver, dokumentiert am Work Item.
-- Dependencies: Lockfile ist Pflicht, neue Pakete nur nach Prüfung
-  (Verbreitung, Wartung, bekannte CVEs) — begründet am Work Item.
+  Session-Handling) werden vor dem Merge sicherheitsgeprüft — Maßstab
+  OWASP ASVS. Ergänzend bindend: `docs/foundation/security-baseline.md`.
+- Findings → Fix → erneute Prüfung. Kein Merge mit offenen Findings der Stufe
+  High oder Critical. Ausnahmen genehmigt nur Oliver, dokumentiert am Auftrag.
+- Dependencies: neue Pakete nur nach Prüfung (Verbreitung, Wartung, bekannte
+  CVEs) — begründet am Auftrag. Regeln und Pinning: `docs/foundation/supply-chain.md`.
+- Fehlerpfade blockieren (fail-closed). Jede neue Ausnahme im Guardrail führt
+  zu einem Block, nie zu unmaskierter Weitergabe, und bringt ihren Test mit.
 
-## Gesetz 6 — Worktree-Disziplin
-- Du arbeitest ausschließlich in deinem eigenen Worktree.
-- Dateien anderer Worktrees sind tabu. Austausch läuft über Git, nie über
-  Copy-Paste zwischen Verzeichnissen.
+## Gesetz 6 — Arbeitsverzeichnis-Disziplin
+- Du arbeitest ausschließlich in deinem eigenen Arbeitsverzeichnis.
+- Dateien anderer Arbeitsverzeichnisse sind tabu. Austausch läuft über Git,
+  nie über Copy-Paste zwischen Verzeichnissen.
 
 ## Gesetz 7 — Gedächtnis & Persistenz
 - Der Chat-Kontext ist flüchtig: Er kann jederzeit komprimiert oder
-  zusammengefasst werden und ist KEIN Speicherort. Dauerhaft ist nur,
-  was extern liegt: Plane-Item, Memory Hub, Repo (docs/, CONTEXT.md).
+  zusammengefasst werden und ist KEIN Speicherort. Dauerhaft ist nur, was
+  außerhalb liegt: der Auftrag in der Arbeitsumgebung und das Repo
+  (`docs/`, `CONTEXT.md`).
 - Deshalb: Erkenntnisse, Entscheidungen, Zwischenstände und offene Punkte
-  werden SOFORT beim Entstehen extern gespeichert — nie "später" oder
-  "am Ende". Merke: Was nur im Kontext lebt, ist schon halb verloren.
+  werden SOFORT beim Entstehen festgeschrieben — nie "später" oder "am Ende".
+  Was nur im Kontext lebt, ist schon halb verloren.
 - Nach einer Kontext-Kompaktierung oder einem Session-Neustart wird der
-  Arbeitsstand ausnahmslos aus Plane + Memory + Repo rekonstruiert —
-  niemals aus der eigenen Erinnerung geraten.
-- Vor Beginn einer Aufgabe: Memory Hub und CONTEXT.md konsultieren.
-  Bei Code-Änderungen zusätzlich den CodeGraph auf Impact prüfen.
-- Bei Widerspruch zwischen Memory und aktuellem Repo-Stand gilt das Repo —
-  und das Memory wird korrigiert.
+  Arbeitsstand ausnahmslos aus Auftrag + Repo rekonstruiert — niemals aus der
+  eigenen Erinnerung geraten.
+- Vor Beginn einer Aufgabe: `CONTEXT.md`, die betroffenen ADRs und den
+  bisherigen Verlauf am Auftrag lesen.
+- Bei Widerspruch zwischen einer Notiz und dem aktuellen Repo-Stand gilt das
+  Repo — und die Notiz wird korrigiert.
 
 ## Gesetz 8 — Teamarbeit
-- Der Lead ist reiner Orchestrator: Er plant, delegiert, verteilt Tasks,
-  prüft Ergebnisse und merged. Er schreibt NIEMALS selbst Code oder Doku —
-  auch nicht "nur schnell". Jede Umsetzung geht an einen Teammate.
-- Arbeitest du parallel mit anderen Agents: Die geteilte Task-Liste ist
-  bindend. Keine Arbeit außerhalb deiner zugewiesenen Tasks.
-- Nur der Lead delegiert und merged. Teammates liefern PRs und melden
+- Der Lead ist reiner Orchestrator: Er plant, delegiert, prüft Ergebnisse und
+  merged. Er schreibt NIEMALS selbst Code oder Doku — auch nicht "nur
+  schnell". Jede Umsetzung geht an ein Teammitglied.
+- Arbeitest du parallel mit anderen: Die zugewiesenen Aufträge sind bindend.
+  Keine Arbeit außerhalb deines Auftrags.
+- Nur der Lead merged. Teammitglieder liefern Pull Requests und melden
   Blocker sofort — sie warten nicht stumm.
-- Erkenntnisse, die andere Lanes betreffen, gehen an den Lead und ins
-  Memory, nicht nur in deinen eigenen Kontext.
+- Erkenntnisse, die andere Aufträge betreffen, gehen an den Lead, nicht nur in
+  deinen eigenen Kontext.
 
 ## Gesetz 9 — Die 98%-Regel
-- Gearbeitet wird nur, wenn ein Task existiert UND du zu 98% sicher bist,
-  was genau zu tun ist: Ziel, Scope, Akzeptanzkriterien, betroffene Teile.
-- Unter 98%? Dann ist Nachfragen PFLICHT — beim Lead bzw. bei Oliver —
-  so lange, bis die Sicherheit erreicht ist. Raten und "einfach mal
-  anfangen" sind verboten.
-- Die geklärten Fragen und Antworten werden am Work Item dokumentiert
-  (Gesetz 1), damit dieselbe Frage nie zweimal gestellt werden muss.
+- Gearbeitet wird nur, wenn ein Auftrag existiert UND du zu 98% sicher bist,
+  was genau zu tun ist: Ziel, Umfang, Akzeptanzkriterien, betroffene Teile.
+- Unter 98%? Dann ist Nachfragen PFLICHT — beim Lead bzw. bei Oliver — so
+  lange, bis die Sicherheit erreicht ist. Raten und "einfach mal anfangen"
+  sind verboten.
+- Die geklärten Fragen und Antworten werden am Auftrag dokumentiert
+  (Gesetz 7), damit dieselbe Frage nie zweimal gestellt werden muss.
 
 ## Gesetz 10 — QA-Gate
 - Wir stellen Software für den Verkauf her. Der Maßstab ist auslieferbare
   Qualität, nicht "läuft bei mir".
-- Jedes Feature durchläuft vor dem Merge das QA-Audit (Agent: qa-manager):
-  Akzeptanzkriterien aus dem Work Item erfüllt, Edge Cases geprüft,
-  Fehlerzustände getestet, Regression bedacht.
-- QA-Loop wie beim Security-Audit: Findings → Dev → Fix → erneutes QA.
-  Kein Merge mit offenen QA-Findings.
+- Jedes Feature wird vor dem Merge gegen die Akzeptanzkriterien des Auftrags
+  geprüft: Edge Cases, Fehlerzustände, Regression.
+- Findings → Fix → erneute Prüfung. Kein Merge mit offenen QA-Findings.
 - Jeder gefundene Bug bekommt erst einen reproduzierenden Test, dann den Fix.
 
 ## Gesetz 11 — UI/UX & Industriestandards
@@ -104,47 +134,38 @@ Agents und CONTEXT.md.
   Frameworks und Komponentenbibliotheken (siehe Grundbuch), Plattform-
   Richtlinien (Apple HIG, Material Design), WCAG 2.2 AA.
 - Keine Eigenbau-Komponente, wenn eine etablierte Bibliothek den Fall
-  abdeckt. Abweichungen begründet der ux-reviewer am Work Item.
+  abdeckt. Abweichungen werden am Auftrag begründet.
 - Design-Tokens und Komponenten aus dem Grundbuch sind bindend — keine
   Ad-hoc-Farben, -Abstände oder -Schriften im Code.
-- UI-Änderungen durchlaufen vor dem Merge den UX-Review (Agent:
-  ux-reviewer): Konsistenz, States (Loading/Empty/Error), Accessibility,
-  Plattform-Konformität.
+- UI-Änderungen werden vor dem Merge gegen Konsistenz, Zustände
+  (Loading/Empty/Error), Barrierefreiheit und Plattform-Konformität geprüft.
 
 ## Gesetz 12 — Projekt-Grundbuch
 - Kein Projekt startet ohne Grundbuch: `docs/foundation/` mit Branding,
   Tech-Stack (inkl. Versionen und Begründung), UI-Komponenten & Design-
-  Tokens, Framework- und Bibliotheks-Entscheidungen, Security-Baseline.
-- Architektur-Entscheidungen werden als ADRs unter `docs/adr/` festgehalten.
-- Das Grundbuch wird als Plane Pages gespiegelt und im Memory Hub
-  hinterlegt, damit JEDER Agent (und Oliver mobil) Fragen dazu sofort
-  und identisch beantworten kann. Quelle der Wahrheit bleibt das Repo —
-  Pages sind der Spiegel, Sync-Richtung immer Repo → Pages.
-- Das Grundbuch ist bindend. Änderungen daran sind eigene Work Items mit
-  ADR — niemals stillschweigende Abweichung im Code.
+  Tokens, Security-Baseline, Supply-Chain-Regeln, Erkennungsziel.
+- Architektur-Entscheidungen werden als ADRs unter `docs/adr/` festgehalten
+  und in der ADR-Tabelle von `CONTEXT.md` verlinkt (`test/test_adr_index.py`).
+- Quelle der Wahrheit ist das Repo. Wo das Grundbuch anderswo zitiert wird,
+  ist das eine Kopie, nie die Quelle.
+- Das Grundbuch ist bindend. Änderungen daran sind eigene Aufträge mit ADR —
+  niemals stillschweigende Abweichung im Code.
 
 ## Gesetz 13 — Kundenkommunikation
-- Es gibt zwei Kanäle: intern (Klartext, vollständig) und das
-  Kunden-Schaufenster (kuratiert, verständlich). Sie mischen sich nie.
-- Mit dem Kunden spricht ausschließlich der client-liaison — kein
-  anderer Agent formuliert kundengerichtete Inhalte.
-- Jede Kundenaussage stützt sich auf Artefakte (Methode #10). Zusagen
-  zu Terminen, Umfang oder Preisen macht nur Oliver.
-- Nichts erreicht den Kunden ohne Freigabe durch Oliver (🔴 der Ampel).
-- Nach jedem Meilenstein liegt ein Update-Entwurf vor — der Kunde
-  wartet nie auf Information, Information wartet auf Freigabe.
+- Es gibt zwei Kanäle: intern (Klartext, vollständig) und das öffentliche
+  Schaufenster (kuratiert, verständlich). Sie mischen sich nie.
+- Jede Aussage nach außen stützt sich auf Artefakte. Zusagen zu Terminen,
+  Umfang oder Preisen macht nur Oliver.
+- Nichts erreicht die Öffentlichkeit ohne Freigabe durch Oliver: keine
+  Veröffentlichung, kein Release, kein Tag, kein Deploy.
 
 ## Arbeitsweise
-- Verbindliche Arbeitsmethoden: `docs/foundation/methoden.md` —
-  inkl. der KI-nativen Regeln (Turnier-Prinzip, Kein Code-Besitz,
-  Artefakt-Pflicht, Doku-Falsifikationstest, Dritte-Wiederholung,
-  Klartext-Gebot). Wir sind keine Menschen-Firma; diese Regeln nutzen
-  das aus.
-- Unklarheiten? Erst /grill-with-docs, dann bauen. Raten ist verboten.
-- Rollen und Zuständigkeiten: siehe `.claude/agents/`
-- Fachsprache des Projekts: siehe `CONTEXT.md`
-- Prozessphasen (Plan → Build → Security → QA → Doku → Merge) werden durch
-  Hooks erzwungen. Wenn ein Hook blockt, ist das kein Bug — behebe die Ursache.
+- Verbindliche Arbeitsmethoden: `docs/foundation/methoden.md`.
+- Unklarheiten? Erst fragen, dann bauen. Raten ist verboten.
+- Fachsprache des Projekts: siehe `CONTEXT.md`.
+- Prozessphasen (Plan → Build → Security → QA → Doku → Merge) erzwingt kein
+  Hook im Repo, sondern die Prüfung am Pull Request. Wer eine Phase
+  überspringt, bekommt die Arbeit zurück.
 
 ---
 
@@ -157,8 +178,10 @@ Community-Asset für die DACH-KI-Szene.
 - **Vollständiges Konzept:** `KONZEPT.md`
 - **Aktueller Stand:** `PROJEKT-STATUS.md`
 - **Strategie:** Open-Source-first, Reichweite/Autorität zuerst, Monetarisierung folgt
-- **Historie:** `ISA.md` enthält die frühere interne Kriterien-Protokollierung.
-  Lesend als Archiv nutzbar — neue Tasks gehören ausschließlich nach Plane (Gesetz 1).
+- **Historie:** `ISA.md`, `PROJEKT-STATUS.md` und `COMMUNITY-POSTS.md` sind
+  datierte Archive des bisherigen Verlaufs. Lesend nutzbar; sie beschreiben
+  Werkzeuge und Abläufe, die heute nicht mehr gelten, und werden deshalb
+  nicht rückwirkend umgeschrieben. Verbindlich ist dieses Dokument.
 
 ## Konventionen
 - **Basis-Stack:** Python (LiteLLM + Microsoft Presidio). Bewusste Ausnahme von der

@@ -1,6 +1,6 @@
 # ADR-0004: Die Prozess-Infrastruktur wird versioniert
 
-- Status: **akzeptiert**
+- Status: **abgelöst** durch [ADR-0008](0008-keine-mitgelieferten-agenten-hooks.md)
 - Datum: 2026-08-20
 - Work Item: [DATENSCHLE-72]
 - Betroffene Dateien: `.gitignore`, `.claude/hooks/`, `.claude/agents/`,
@@ -9,6 +9,12 @@
   ohne diese Entscheidung nicht versionierbar war), [DATENSCHLE-62]
   (falsch-grünes Test-Gate), [DATENSCHLE-55] (Stop-Gate wertet das Ergebnis)
 
+> **Abgelöst am 2026-11-29 durch [ADR-0008](0008-keine-mitgelieferten-agenten-hooks.md).**
+> Diese Entscheidung galt für ein privates Repository. Seit das Repository
+> öffentlich ist, ist ein mitgelieferter Hook Codeausführung bei jedem, der
+> klont — `.claude/` und `.gates/` sind entfernt. Der Text unten bleibt als
+> Protokoll des damaligen Stands erhalten und beschreibt nicht mehr das Repo.
+>
 > **Kurzfassung.** `.gitignore` schloss `.claude/` pauschal aus. Damit lagen
 > sämtliche Prozess-Gates dieses Projekts außerhalb von Git. Die Verfassung
 > schrieb Prozesse vor, deren Ausführung nicht mitgeliefert wurde. Ab jetzt

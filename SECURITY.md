@@ -44,6 +44,29 @@ Tier-3-Block lässt sich umgehen) priorisiere ich den Fix.
 Ich bitte um angemessene Zeit zur Behebung, bevor Details öffentlich gemacht
 werden (Coordinated Disclosure).
 
+## Dieses Repository liefert keine Editor- oder Agenten-Hooks mit
+
+Ein Klon dieses Repositories führt beim Öffnen in einem Editor oder
+KI-Agenten **keinen Code aus diesem Repository** aus. Es gibt kein
+`.claude/`- und kein `.cursor/`-Verzeichnis, keine `settings.json` mit
+Hook-Befehlen und keine Shell-Skripte, die automatisch bei einer Sitzung,
+vor einem Befehl oder nach einem Werkzeugaufruf starten. Beide
+Verzeichnisse sind in `.gitignore` gesperrt.
+
+Das war nicht immer so: Bis 11/2026 lagen hier versionierte Hooks. Wer das
+Repo klonte und in einem Agenten-Editor öffnete, führte damit Skripte aus
+dem Repo aus — mit seinen eigenen Zugangsdaten und seinem Netz. Und jeder
+Pull Request auf diese Dateien wäre Codeausführung bei allen Maintainern
+gewesen, verpackt als Prozessverbesserung. Begründung, Alternativen und
+Grenzen dieser Entscheidung:
+[ADR-0008](docs/adr/0008-keine-mitgelieferten-agenten-hooks.md).
+
+Was das **nicht** heißt: Build- und Testbefehle (`docker compose up`,
+`test/*.sh`, die Python-Tests) startest du weiterhin selbst, und sie führen
+selbstverständlich Code aus diesem Repo aus. Der Unterschied ist, dass du
+sie anstößt. Eine neue Datei, die Code ohne dein Zutun startet, ist ein
+Befund und gehört gemeldet.
+
 ## Bekannte, konzeptionelle Grenzen
 
 Kein Ersatz für eine Meldung, aber zur Einordnung, was *keine* Sicherheitslücke
