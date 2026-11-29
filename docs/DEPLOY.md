@@ -171,6 +171,22 @@ Was die Images ohne weitere Konfiguration mitbringen:
   Die Prüfung erzwingt die Form (`sk-` plus mindestens 32 Zeichen) und
   weist bekannte Platzhalter ab; ob ein Schlüssel zufällig und geheim ist,
   kann sie nicht beurteilen: Ein Wert wie `sk-` plus 32-mal `a` besteht.
+- **Fehlgeschlagene Start-Prüfungen beenden den Prozess hart**
+  (Image: `ENV DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT=true`). Hintergrund: Ab
+  LiteLLM 1.111.0 fängt `init_guardrails_v2` ein `ValueError`, das beim Bau
+  eines Guardrails auftritt, selbst ab und startet den Proxy danach OHNE
+  Guardrail weiter — nur eine Warnung im Log, kein Absturz. Ohne diesen
+  Schalter würden die Start-Prüfungen oben (Master-Key, Admin-UI-Passwort,
+  Datenbank-Passwort) also nicht mehr fail-closed wirken, sondern genau die
+  Lücke öffnen, die sie schließen sollen: ein Proxy, der ohne jede
+  Anmeldeprüfung läuft. Mit dem Schalter beendet eine fehlgeschlagene
+  Prüfung den Prozess stattdessen über `os._exit`, bevor LiteLLM die
+  Ausnahme abfangen kann (`litellm/datenschleuse_guardrail.py`,
+  `_fail_closed`). Das Image und alle Compose-Dateien dieses Repos setzen
+  den Schalter standardmäßig; wer ihn — bewusst oder etwa über ein eigenes
+  `environment:` in `docker-compose.override.yml` — auf einen der
+  Opt-out-Werte (`false`, `0`, `no`, `off`) setzt, bekommt diese
+  Fail-open-Lücke zurück. Nicht empfohlen.
 
 Pflicht-Variablen bleiben dieselben wie oben (`DATENSCHLEUSE_MASTER_KEY`,
 `DATENSCHLEUSE_STATE_KEY`, solange `qi_risk_preset` gesetzt ist, und der
