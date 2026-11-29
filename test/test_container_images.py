@@ -118,6 +118,20 @@ class ProxyImage(unittest.TestCase):
         self.assertNotIn("detailed_debug", cmd)
         self.assertNotIn("--debug", cmd)
 
+    def test_fail_closed_hard_exit_is_on_by_default(self):
+        # Security finding (audit round 4): since LiteLLM 1.111.0 the proxy
+        # process catches the ValueError/TypeError the guardrail raises when a
+        # check fails and starts WITHOUT the guardrail instead of aborting --
+        # fail-open. DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT makes the guardrail
+        # call os._exit on a failed check, bypassing that exception handling
+        # (litellm/datenschleuse_guardrail.py, HARD_EXIT_ON_FAIL_CLOSED_ENV).
+        # Only test/smoke-images.sh proves the running behaviour, and that
+        # only runs in release.yml before a tag -- this static check is the
+        # one that runs on every pull request and fails loudly the moment the
+        # ENV line disappears from the Dockerfile.
+        envs = dict(rest.split("=", 1) for kw, rest in self.ins if kw == "ENV")
+        self.assertEqual(envs["DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT"], "true")
+
     def test_state_dir_writable_for_any_uid(self):
         self.assertIn("chmod 1777 /app/state", self.text)
 

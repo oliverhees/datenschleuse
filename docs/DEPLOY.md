@@ -201,6 +201,28 @@ Was die Images ohne weitere Konfiguration mitbringen:
   Opt-out-Werte (`false`, `0`, `no`, `off`) setzt, bekommt diese
   Fail-open-Lücke zurück. Nicht empfohlen.
 
+  **Welche Prüfung wann läuft (Sicherheitsaudit-Nachfrage, 2026-11-29):**
+  `test/test_container_images.py` (Klasse `ProxyImage`) sichert statisch zu,
+  dass `litellm/Dockerfile` die Zeile
+  `ENV DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT=true` enthält — ohne Docker,
+  ohne Netz, in Millisekunden, und damit im Job `test` von `.github/workflows/ci.yml`
+  bei **jedem** Pull Request. Verschwindet die Zeile aus dem Dockerfile (zum
+  Beispiel durch ein unbedachtes Merge oder eine Umformulierung), wird genau
+  dieser Test rot, bevor der PR mergt. Das tatsächliche Laufzeitverhalten
+  (Prozess beendet sich wirklich per `os._exit`, siehe `test/smoke-images.sh`,
+  Punkt 7/9) prüft weiterhin nur `.github/workflows/release.yml` (Job `smoke`)
+  gegen das fertig gebaute Image, vor jedem Tag. Diesen Smoke-Test zusätzlich
+  in jeden PR zu ziehen, wurde abgewogen und verworfen: Er braucht einen
+  vollständigen Multi-Stage-Build beider Images (Proxy plus Analyzer mit dem
+  spaCy-Modell-Layer) und einen vollen Container-Start- und
+  Healthcheck-Zyklus — Minuten statt Millisekunden pro PR, bei einer Lücke
+  (ENV-Zeile verschwindet aus dem Dockerfile), die der statische Test bereits
+  vollständig und sofort abdeckt. Ändert sich künftig die Prüf-Logik selbst
+  (`_fail_closed` in `litellm/datenschleuse_guardrail.py`) statt nur die
+  ENV-Zeile, bleibt das Risiko bis zum nächsten Tag bestehen — dafür bräuchte
+  es einen eigenen, gegen die Guardrail-Logik gerichteten Unit-Test (kein
+  Docker nötig), kein PR-Image-Build.
+
 Pflicht-Variablen bleiben dieselben wie oben (`DATENSCHLEUSE_MASTER_KEY`,
 `DATENSCHLEUSE_STATE_KEY`, solange `qi_risk_preset` gesetzt ist, und der
 Anbieter-Schlüssel deiner `config.yaml`). Die Analyzer-URL setzt
