@@ -323,7 +323,8 @@ Aufrufe messbar. Das ist der akzeptierte Preis, keine Fehlfunktion:
 Eine blockierte Anfrage ist für den Client **maschinenlesbar** als Block
 erkennbar — unabhängig vom Meldungstext, der sich mit jedem neuen Block-Grund
 ändert. Vorher war ein Block nur am deutschen Freitext von anderen
-Proxy-Fehlern zu unterscheiden (beide: HTTP 500, `"type": "None"`).
+Proxy-Fehlern zu unterscheiden (beide: HTTP 500, `error.type` je
+LiteLLM-Version unterschiedlich — s. u.).
 
 Jeder Block trägt:
 

@@ -131,7 +131,8 @@ ENV LITELLM_LOCAL_MODEL_COST_MAP=True
 ENV NO_DOCS=True
 ENV NO_REDOC=True
 ENV NO_OPENAPI=True
-# Admin UI off by default in the IMAGE. Measured against LiteLLM 1.97.0: the
+# Admin UI off by default in the IMAGE. Measured against LiteLLM 1.97.0
+# (not re-measured against 1.111.0): the
 # flag makes the UI report itself disabled and refuses SSO login; the static UI
 # files are still served and POST /login still exists -- without a database it
 # cannot create a session ("Not connected to DB"). The repository's

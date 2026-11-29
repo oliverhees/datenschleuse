@@ -24,7 +24,7 @@ Dieses Dokument regelt drei Dinge:
 Jede Image-Referenz im Repo trägt einen **Versions-Tag UND einen Digest**:
 
 ```
-ghcr.io/berriai/litellm:v1.97.0@sha256:468c25f3...
+ghcr.io/berriai/litellm:v1.111.0@sha256:ce00096d012719d58c52cecfa373f7c6256dd1b0ff08f6fa607e10e9628f1f46
 ```
 
 - Der **Digest** ist die Garantie. Er ist der Hash des Manifests; er kann sich

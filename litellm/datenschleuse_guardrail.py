@@ -1544,9 +1544,10 @@ class DatenschleuseGuardrail(_GuardrailBase):
     re-identifiziert die Antwort streaming-sicher (post_call)."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Duenner Wrapper um :meth:`_init_checked` (Security-Finding W-Runde3).
+        """Duenner Wrapper um :meth:`_init_checked` (Security-Finding: fehlender
+        Fail-Closed-Schutz fuer den gesamten Konstruktor).
 
-        Die Umstellung einzelner Zeilen auf ``_fail_closed`` (Runde 2) war eine
+        Die fruehere Umstellung einzelner Zeilen auf ``_fail_closed`` war eine
         Korrektur von drei Stellen, kein Verschluss der Klasse: jede weitere
         nackte ``int()``/``float()``-Umwandlung im Konstruktor-Koerper (z.B.
         ``:1740`` ueber ``DATENSCHLEUSE_STATE_TTL_SECONDS``) wirft weiterhin
