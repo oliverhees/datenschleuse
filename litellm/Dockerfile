@@ -117,6 +117,12 @@ ENV DATENSCHLEUSE_IMAGE_POLICY=block
 # followed by at least 32 characters, and not a publicly known placeholder. The compose files fail earlier with
 # `${DATENSCHLEUSE_MASTER_KEY:?}`; this covers `docker run` without compose.
 ENV DATENSCHLEUSE_REQUIRE_MASTER_KEY=true
+# Security-Audit finding: newer LiteLLM versions catch the
+# ValueError the checks above raise during guardrail construction and start
+# the proxy WITHOUT the guardrail instead of aborting -- the opposite of
+# fail-closed. This flag makes a failed check kill the process outright
+# (os._exit) instead of raising, bypassing that exception handling.
+ENV DATENSCHLEUSE_FAIL_CLOSED_HARD_EXIT=true
 # No network fetch at start: LiteLLM otherwise downloads its model cost map
 # from GitHub on import.
 ENV LITELLM_LOCAL_MODEL_COST_MAP=True

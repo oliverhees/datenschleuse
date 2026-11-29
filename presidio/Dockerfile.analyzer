@@ -57,23 +57,40 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update \
 
 # ---------------------------------------------------------------------------
 # Python-Pakete mit behebbaren HIGH/CRITICAL-Funden (Trivy, gemessen
-# 2026-11-28). Das Basis-Image bringt neben presidio_analyzer/spacy auch
-# Paket-Werkzeuge mit, die Microsoft fuer den eigenen Image-Bau installiert
-# und nie entfernt hat (poetry, virtualenv, dulwich, build, ...) -- im
-# laufenden Analyzer importiert sie niemand, Trivy scannt sie trotzdem.
-# Exakte Zielversionen statt eines blossen `--upgrade`, damit der Build
-# nachvollziehbar bleibt; `--no-deps`, weil die transitive Dependency-Policy
-# dieser Werkzeuge uns nichts angeht -- sie laufen nie.
-RUN pip install --no-cache-dir --no-deps --upgrade \
-    "anyio==4.14.2" \
-    "certifi==2026.10.18" \
-    "cryptography==50.0.0" \
-    "dulwich==1.2.9" \
-    "filelock==4.2.1" \
-    "msgpack==1.2.3" \
-    "poetry==2.3.3" \
-    "urllib3==2.8.0" \
-    "virtualenv==21.14.13"
+# 2026-11-28, Sicherheits-Review). Das Basis-Image bringt neben
+# presidio_analyzer/spacy auch Paket-Werkzeuge mit, die Microsoft fuer den
+# eigenen Image-Bau installiert und nie entfernt hat (poetry und seine ganze
+# eigene Dependency-Kette). Trivy scannt sie trotzdem.
+#
+# GEMESSEN (nicht nur angenommen): `pip show --required-by` auf jedes der
+# folgenden 14 Pakete im unveraenderten Basis-Image loest ausschliesslich auf
+# poetry (dulwich, virtualenv, build, keyring, cleo, installer, CacheControl),
+# auf CacheControl (msgpack) oder auf keyring/SecretStorage (SecretStorage,
+# cryptography) oder auf httpx (httpcore, anyio) oder auf virtualenv
+# (python-discovery) auf -- niemals auf presidio_analyzer, spacy, tldextract
+# oder requests. Nach dem Entfernen bleibt `pip check` fehlerfrei und ein
+# Import-Smoketest (presidio_analyzer, spacy, tldextract, requests, flask,
+# gunicorn) als der echte Laufzeit-UID 1001 funktioniert unveraendert.
+# Entfernen statt Anheben ist hier die bessere Wahl: die CVEs sind dauerhaft
+# weg, nicht nur auf eine neuere Version verschoben, und die Angriffsflaeche
+# im PII-sehenden Container wird kleiner statt nur juenger.
+RUN pip uninstall -y --no-input \
+    poetry dulwich virtualenv build keyring cleo installer CacheControl \
+    msgpack SecretStorage cryptography httpx httpcore anyio python-discovery \
+    && pip check
+
+# requests bleibt (spacy und tldextract brauchen es zur Laufzeit, siehe
+# `Required-by` oben) und zieht urllib3 + certifi mit; tldextract selbst
+# braucht filelock. Alle drei hatten behebbare HIGH/CRITICAL-Funde in der vom
+# Basis-Image mitgelieferten Version. Nicht entfernbar, also nach demselben
+# Verifikationsprinzip wie das spaCy-Modell weiter unten installiert: die
+# Hashes stehen VOR dem Build in presidio/analyzer-pins.txt, pip prueft sie
+# mit `--require-hashes`, BEVOR es installiert -- `--no-deps`, weil deren
+# transitive Dependencies (idna, charset_normalizer, ...) vom Fund nicht
+# betroffen waren und hier nicht angefasst werden.
+COPY presidio/analyzer-pins.txt /tmp/analyzer-pins.txt
+RUN pip install --no-cache-dir --no-deps --require-hashes -r /tmp/analyzer-pins.txt \
+    && rm -f /tmp/analyzer-pins.txt
 
 # ---------------------------------------------------------------------------
 # Language model: build argument, pinned by version AND sha256 (no

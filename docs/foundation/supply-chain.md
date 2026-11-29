@@ -629,11 +629,23 @@ Was beim Bau gilt:
   der vier nicht mehr mitbringt, wäre eine ungepinnte Version geladen worden.
   Jetzt stehen die exakten Versionen in `litellm/runtime-pins.txt`; der Bau
   bricht ab, wenn eine abweicht (`litellm/check_runtime_pins.py`).
-- **Analyzer: genau ein Download, mit Prüfsumme.** Das Sprachmodell kommt als
-  Wheel von den GitHub-Releases von `explosion/spacy-models`, Version und
-  sha256 fest im Dockerfile (Bau-Argument `SPACY_MODEL`). `sha256sum -c`
-  prüft vor `pip install --no-index --no-deps`. Vorher löste
-  `spacy download` „eine passende Version" zur Bauzeit auf.
+- **Analyzer: jeder Download mit Prüfsumme, nichts ungeprüft aus dem Netz.**
+  Das Sprachmodell kommt als Wheel von den GitHub-Releases von
+  `explosion/spacy-models`, Version und sha256 fest im Dockerfile
+  (Bau-Argument `SPACY_MODEL`). `sha256sum -c` prüft vor
+  `pip install --no-index --no-deps`. Vorher löste `spacy download` „eine
+  passende Version" zur Bauzeit auf.
+
+  Dieselbe Prüf-vor-Installation-Disziplin gilt für die drei
+  Python-Pakete, die `presidio/Dockerfile.analyzer` zusätzlich zur Basis
+  installiert (`certifi`, `filelock`, `urllib3` — Begründung und Hashes in
+  `presidio/analyzer-pins.txt`, gepinnt gegen die PyPI-JSON-API):
+  `pip install --no-deps --require-hashes -r presidio/analyzer-pins.txt`
+  bricht den Bau ab, wenn ein Artefakt nicht zur hinterlegten Prüfsumme passt.
+  Alle übrigen, von Microsoft fürs eigene Image installierten
+  Paket-Werkzeuge (`poetry` und seine Dependency-Kette) sind dagegen
+  entfernt, nicht gepinnt — sie laufen im Analyzer nie (siehe Begründung in
+  `presidio/Dockerfile.analyzer`).
 - **Keine Netz-Abrufe beim Start**: LiteLLMs Kostentabelle lokal
   (`LITELLM_LOCAL_MODEL_COST_MAP`), die Public-Suffix-Liste für den
   E-Mail-Recognizer wird beim Bau aus dem Schnappschuss des gepinnten

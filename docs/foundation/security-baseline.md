@@ -352,12 +352,21 @@ Ein neuer `reason` ist eine Vertragsänderung (Code, diese Tabelle und
 
 | Modus | HTTP-Status | `error.type` | Zweck |
 |---|---|---|---|
-| `compat` (Standard) | 500 | `"None"` | abwärtskompatibel: Status, Typ und Meldung exakt wie vorher, nur die beiden Kennungen kommen hinzu |
+| `compat` (Standard) | 500 | nicht Vertragsbestandteil, versionsabhängig (s. u.) | abwärtskompatibel: Status und Meldung bleiben wie vorher, nur die beiden Kennungen kommen hinzu |
 | `strict` | 422 | `"datenschleuse_blocked"` | für Clients, die den Block am Status erkennen wollen; ein OpenAI-SDK wirft dann eine 4xx-Ausnahme statt einer, die zum Wiederholen einlädt |
 
 Ein unbekannter Wert verhindert den Start (gleiche Regel wie `image_policy`).
 Meldungstext und Kennung bleiben getrennt: Die Kennung wird nie in die Meldung
 geschrieben.
+
+`error.type` und `error.param` sind in `compat` **kein Vertragsbestandteil**
+und ändern sich mit der LiteLLM-Version, weil LiteLLM selbst entscheidet, wie
+es einen Block ohne eigene `type`/`param`-Attribute auffüllt (siehe
+`litellm/datenschleuse_guardrail.py`, Klasse `DatenschleuseBlocked`). In
+`strict` bleibt `error.type` davon unberührt: `"datenschleuse_blocked"` ist
+ein echter, von LiteLLMs Fallback nicht betroffener Wert. Maßgeblich für
+Clients bleibt ausschließlich `provider_specific_fields.datenschleuse` und der
+Header — nie `error.type`, `error.param` oder der Meldungstext.
 
 Gemessen gegen einen echten LiteLLM-Proxy 1.97.0 (lokal, ohne Docker; Analyzer
 durch einen Stub ersetzt), Modus `compat`, Stufe-3-Block:
@@ -373,6 +382,26 @@ Dieselbe Form bei `stream: true` (der Block fällt vor Beginn des Streams). Im
 Modus `strict` dieselbe Anfrage mit `HTTP/1.1 422` und
 `"type":"datenschleuse_blocked","code":"422"`. Ein Fehler des Upstream-Modells
 (kein Block) trägt keine der beiden Kennungen.
+
+Gemessen gegen einen echten LiteLLM-Proxy 1.111.0 (Docker-Image, über
+`test/smoke-images.sh`), Modus `compat`: LiteLLM hat zwischen 1.97.0 und
+1.111.0 eine neue Regel eingeführt, die einen fehlenden `type`/`param`-Wert
+nicht mehr als literale Zeichenkette `"None"` ausgibt, sondern durch einen
+vom HTTP-Status abgeleiteten Wert ersetzt:
+
+```
+HTTP/1.1 500
+x-datenschleuse-error: datenschleuse_blocked
+{"error":{"message":"...","type":"internal_server_error","param":null,"code":"500",
+ "provider_specific_fields":{"datenschleuse":{"code":"datenschleuse_blocked","reason":"request_rejected"}}}}
+```
+
+Im Modus `strict` unverändert `HTTP/1.1 422` mit `"type":"datenschleuse_blocked"`
+— `strict` hängt nicht an LiteLLMs `"None"`-Fallback. In beiden gemessenen
+Versionen feuert der Block zuverlässig und `provider_specific_fields` sowie
+der Header bleiben exakt wie vertraglich zugesagt; nur die beiden
+nicht-vertraglichen Werte `error.type`/`error.param` im `compat`-Modus haben
+sich mit der LiteLLM-Version geändert.
 
 **Empfehlung für Clients:** auf `provider_specific_fields.datenschleuse.code`
 oder den Header prüfen, nicht auf den Meldungstext. Ein Block ist nicht

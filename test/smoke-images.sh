@@ -181,7 +181,11 @@ grep -qi '^x-datenschleuse-error: datenschleuse_blocked' "$WORK/headers" || fail
 python3 - "$WORK/body" <<'EOF' || fail "block body"
 import json, sys
 err = json.load(open(sys.argv[1]))["error"]
-assert err["type"] == "None", err["type"]
+# LiteLLM 1.111.0 maps a missing/"None" error.type for a 500 to its own
+# status-derived value instead of the literal string "None" (see
+# datenschleuse_guardrail.DatenschleuseBlocked). The stable,
+# contractual identifier is provider_specific_fields, checked below.
+assert err["type"] == "internal_server_error", err["type"]
 assert err["provider_specific_fields"]["datenschleuse"] == {
     "code": "datenschleuse_blocked", "reason": "request_rejected"}, err
 EOF
